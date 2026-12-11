@@ -1,6 +1,15 @@
 import { Router } from "express";
-import { artikel } from "../data/store.js";
+import db from "../config/db.js";
 
 const router = Router();
-router.get("/", (req, res) => res.status(200).json({ success: true, data: artikel, meta: { jumlah: artikel.length } }));
+
+router.get("/", async (req, res, next) => {
+  try {
+    const [rows] = await db.query("SELECT * FROM artikel");
+    res.status(200).json({ success: true, data: rows, meta: { jumlah: rows.length } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;

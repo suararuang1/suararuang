@@ -60,6 +60,14 @@ function closeMenu() {
           <RouterLink to="/" class="nav-link" @click="closeMenu">Beranda</RouterLink>
           <RouterLink to="/explore" class="nav-link" @click="closeMenu">Jelajahi Ruang</RouterLink>
           <RouterLink to="/submit" class="nav-link" @click="closeMenu">Ajukan Tempat</RouterLink>
+          <RouterLink
+            v-if="authStore.user?.role === 'admin'"
+            to="/admin/moderation"
+            class="nav-link"
+            @click="closeMenu"
+          >
+            Moderasi
+          </RouterLink>
         </div>
 
         <div class="nav-actions">

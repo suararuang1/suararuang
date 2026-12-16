@@ -2,7 +2,9 @@ import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "../stores/auth.js";
 import HomeView from "../views/HomeView.vue";
 import ExploreView from "../views/ExploreView.vue";
+import PlaceDetailView from "../views/PlaceDetailView.vue";
 import SubmitPlaceView from "../views/SubmitPlaceView.vue";
+import AdminModerationView from "../views/AdminModerationView.vue";
 import LoginView from "../views/LoginView.vue";
 import RegisterView from "../views/RegisterView.vue";
 import ProfileView from "../views/ProfileView.vue";
@@ -12,11 +14,18 @@ const router = createRouter({
   routes: [
     { path: "/", name: "home", component: HomeView },
     { path: "/explore", name: "explore", component: ExploreView },
+    { path: "/places/:id", name: "place-detail", component: PlaceDetailView },
     {
       path: "/submit",
       name: "submit",
       component: SubmitPlaceView,
       meta: { requiresAuth: true }
+    },
+    {
+      path: "/admin/moderation",
+      name: "admin-moderation",
+      component: AdminModerationView,
+      meta: { requiresAuth: true, requiresAdmin: true }
     },
     {
       path: "/login",
@@ -47,6 +56,10 @@ router.beforeEach(async (to) => {
 
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     return { name: "login", query: { redirect: to.fullPath } };
+  }
+
+  if (to.meta.requiresAdmin && authStore.user?.role !== "admin") {
+    return { name: "home" };
   }
 
   if (to.meta.guestOnly && authStore.isAuthenticated) {

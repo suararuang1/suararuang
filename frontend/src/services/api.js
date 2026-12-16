@@ -16,7 +16,11 @@ export async function apiFetch(path, options = {}) {
 
   if (!response.ok) {
     const message = payload?.error?.message || `Request gagal (${response.status})`;
-    throw new Error(message);
+    const err = new Error(message);
+    err.status = response.status;
+    err.code = payload?.error?.code;
+    err.data = payload?.data;
+    throw err;
   }
 
   return payload;

@@ -3,7 +3,10 @@ import cookieParser from "cookie-parser";
 import db from "./config/db.js";
 import authRouter from "./routes/auth.js";
 import usersRouter from "./routes/users.js";
+import metadataRouter from "./routes/metadata.js";
 import placesRouter from "./routes/places.js";
+import submissionsRouter from "./routes/submissions.js";
+import claimsRouter from "./routes/claims.js";
 import { catatRequest } from "./middleware/catat-request.js";
 import { routeTidakDitemukan } from "./middleware/not-found.js";
 import { tanganiError } from "./middleware/error-handler.js";
@@ -29,7 +32,10 @@ app.get("/api/health", async (req, res, next) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api/users", usersRouter);
+app.use("/api", metadataRouter);
 app.use("/api/places", placesRouter);
+app.use("/api/place-submissions", submissionsRouter);
+app.use("/api/place-claims", claimsRouter);
 
 app.use(routeTidakDitemukan);
 app.use(tanganiError);

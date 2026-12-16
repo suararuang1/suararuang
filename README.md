@@ -7,12 +7,12 @@ Platform berbasis komunitas untuk menemukan tempat sesuai kebutuhan aktivitas da
 ```text
 suararuang/
 ├── backend/     # REST API (Node.js + Express + PostgreSQL)
-└── frontend/    # Web App (Vue 3 + Vite + Vue Router)
+└── frontend/    # Web App (Vue 3 + Vite + Vue Router + Pinia + Leaflet)
 ```
 
 ## Teknologi
 
-- **Frontend**: Vue 3, Vite, Vue Router, JavaScript, CSS
+- **Frontend**: Vue 3, Vite, Vue Router, Pinia, Leaflet (OpenStreetMap), JavaScript, CSS
 - **Backend**: Node.js (`>=22`), Express 5, ES Modules, `bcryptjs`, `jsonwebtoken`, `cookie-parser`
 - **Database**: PostgreSQL 18 (`pg`)
 
@@ -56,7 +56,7 @@ npm run dev
 
 Frontend berjalan di `http://localhost:5173` dan meneruskan request `/api/*` ke backend melalui Vite proxy.
 
-## Endpoint API Saat Ini (Phase 2)
+## Endpoint API Saat Ini (Phase 4)
 
 | Method | Endpoint | Akses | Keterangan |
 |---|---|---|---|
@@ -67,4 +67,17 @@ Frontend berjalan di `http://localhost:5173` dan meneruskan request `/api/*` ke 
 | GET | `/api/auth/me` | Login | Mengambil data pengguna yang sedang login |
 | PATCH | `/api/users/me` | Login | Memperbarui nama, avatar, atau password |
 | GET | `/api/users` | Admin | Mengambil daftar semua pengguna (RBAC) |
-| GET | `/api/places` | Publik | Mengambil daftar tempat publik & agregasi rating komunitas |
+| GET | `/api/categories` | Publik | Daftar kategori tempat |
+| GET | `/api/facilities` | Publik | Daftar fasilitas master |
+| GET | `/api/places` | Publik | Daftar tempat terverifikasi & agregasi rating komunitas |
+| GET | `/api/places/:id` | Publik | Detail lengkap tempat, peta, fasilitas, & statistik 1–5 |
+| PATCH | `/api/places/:id` | Owner / Admin | Pembaruan info tempat oleh pemilik terverifikasi |
+| POST | `/api/place-submissions/check-duplicate` | Login | Pemeriksaan duplikasi nama/alamat/koordinat |
+| POST | `/api/place-submissions` | Login | Mengajukan tempat baru (`status: pending`) |
+| GET | `/api/place-submissions/mine` | Login | Riwayat pengajuan tempat pengguna |
+| GET | `/api/place-submissions` | Admin | Daftar pengajuan tempat untuk moderasi |
+| PATCH | `/api/place-submissions/:id/review` | Admin | Menyetujui / menolak pengajuan (SQL Transaction) |
+| POST | `/api/place-claims` | Login | Mengajukan klaim kepemilikan tempat |
+| GET | `/api/place-claims/mine` | Login | Riwayat klaim milik pengguna |
+| GET | `/api/place-claims` | Admin | Daftar klaim kepemilikan untuk moderasi |
+| PATCH | `/api/place-claims/:id/review` | Admin | Verifikasi klaim kepemilikan (SQL Transaction) |

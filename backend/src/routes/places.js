@@ -1,9 +1,20 @@
 import { Router } from "express";
 import db from "../config/db.js";
+import { authenticate } from "../middleware/auth.js";
 
 const router = Router();
 
-// GET /api/places — mengambil daftar tempat publik beserta rata-rata noise rating asli dari komunitas
+function isValidHttpUrl(str) {
+  if (typeof str !== "string" || !str.trim()) return false;
+  try {
+    const parsed = new URL(str.trim());
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+// GET /api/places — daftar tempat publik beserta agregasi rating komunitas
 router.get("/", async (req, res, next) => {
   try {
     const rawLimit = Number(req.query.limit);
@@ -17,13 +28,17 @@ router.get("/", async (req, res, next) => {
          p.address,
          p.city,
          p.district,
+         p.latitude,
+         p.longitude,
          p.operating_hours,
          p.price_range,
+         p.owner_id,
+         c.id AS category_id,
          c.name AS category_name,
          c.slug AS category_slug,
          COALESCE(
            (
-             SELECT json_agg(json_build_object('name', f.name, 'slug', f.slug, 'icon', f.icon) ORDER BY f.name)
+             SELECT json_agg(json_build_object('id', f.id, 'name', f.name, 'slug', f.slug, 'icon', f.icon) ORDER BY f.name)
              FROM place_facilities pf
              JOIN facilities f ON f.id = pf.facility_id
              WHERE pf.place_id = p.id
@@ -42,7 +57,7 @@ router.get("/", async (req, res, next) => {
        FROM places p
        JOIN place_categories c ON c.id = p.category_id
        LEFT JOIN noise_ratings nr ON nr.place_id = p.id
-       GROUP BY p.id, c.name, c.slug
+       GROUP BY p.id, c.id, c.name, c.slug
        ORDER BY p.id ASC
        LIMIT $1`,
       [limit]
@@ -55,9 +70,12 @@ router.get("/", async (req, res, next) => {
       address: r.address,
       city: r.city,
       district: r.district,
+      latitude: r.latitude !== null ? Number(r.latitude) : null,
+      longitude: r.longitude !== null ? Number(r.longitude) : null,
       operatingHours: r.operating_hours,
       priceRange: r.price_range,
-      category: { name: r.category_name, slug: r.category_slug },
+      ownerId: r.owner_id,
+      category: { id: r.category_id, name: r.category_name, slug: r.category_slug },
       facilities: r.facilities,
       primaryPhoto: r.primary_photo || "",
       avgNoiseRating: r.avg_noise_rating !== null ? Number(r.avg_noise_rating) : null,
@@ -71,6 +89,284 @@ router.get("/", async (req, res, next) => {
     });
   } catch (err) {
     next(err);
+  }
+});
+
+// GET /api/places/:id — detail lengkap tempat, foto, fasilitas, statistik kebisingan 1-5, & pemilik terverifikasi
+router.get("/:id", async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "PLACE_NOT_FOUND", message: "Tempat tidak ditemukan." }
+      });
+    }
+
+    const { rows: placeRows } = await db.query(
+      `SELECT
+         p.*,
+         c.id AS category_id,
+         c.name AS category_name,
+         c.slug AS category_slug,
+         u.id AS owner_user_id,
+         u.name AS owner_name
+       FROM places p
+       JOIN place_categories c ON c.id = p.category_id
+       LEFT JOIN users u ON u.id = p.owner_id
+       WHERE p.id = $1`,
+      [id]
+    );
+
+    if (placeRows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "PLACE_NOT_FOUND", message: "Tempat tidak ditemukan." }
+      });
+    }
+
+    const p = placeRows[0];
+
+    const [facilitiesRes, photosRes, statsRes, distRes, reviewsRes] = await Promise.all([
+      db.query(
+        `SELECT f.id, f.name, f.slug, f.icon
+         FROM place_facilities pf
+         JOIN facilities f ON f.id = pf.facility_id
+         WHERE pf.place_id = $1
+         ORDER BY f.name ASC`,
+        [id]
+      ),
+      db.query(
+        `SELECT id, photo_url, caption, is_primary, created_at
+         FROM place_photos
+         WHERE place_id = $1
+         ORDER BY is_primary DESC, id ASC`,
+        [id]
+      ),
+      db.query(
+        `SELECT
+           ROUND(AVG(rating)::numeric, 2) AS avg_rating,
+           COUNT(id)::int AS rating_count
+         FROM noise_ratings
+         WHERE place_id = $1`,
+        [id]
+      ),
+      db.query(
+        `SELECT rating, COUNT(id)::int AS count
+         FROM noise_ratings
+         WHERE place_id = $1
+         GROUP BY rating`,
+        [id]
+      ),
+      db.query(
+        `SELECT r.id, r.comment, r.owner_reply, r.owner_replied_at, r.created_at, u.id AS user_id, u.name AS user_name
+         FROM reviews r
+         JOIN users u ON u.id = r.user_id
+         WHERE r.place_id = $1 AND r.is_hidden = FALSE
+         ORDER BY r.created_at DESC
+         LIMIT 20`,
+        [id]
+      )
+    ]);
+
+    const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    for (const row of distRes.rows) {
+      distribution[row.rating] = row.count;
+    }
+
+    const stats = statsRes.rows[0];
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        address: p.address,
+        city: p.city,
+        district: p.district,
+        latitude: p.latitude !== null ? Number(p.latitude) : null,
+        longitude: p.longitude !== null ? Number(p.longitude) : null,
+        operatingHours: p.operating_hours,
+        priceRange: p.price_range,
+        category: { id: p.category_id, name: p.category_name, slug: p.category_slug },
+        facilities: facilitiesRes.rows,
+        photos: photosRes.rows.map((ph) => ({
+          id: ph.id,
+          photoUrl: ph.photo_url,
+          caption: ph.caption,
+          isPrimary: ph.is_primary,
+          createdAt: ph.created_at
+        })),
+        owner: p.owner_user_id ? { id: p.owner_user_id, name: p.owner_name } : null,
+        avgNoiseRating: stats.avg_rating !== null ? Number(stats.avg_rating) : null,
+        ratingCount: stats.rating_count,
+        ratingDistribution: distribution,
+        reviews: reviewsRes.rows.map((rv) => ({
+          id: rv.id,
+          userId: rv.user_id,
+          userName: rv.user_name,
+          comment: rv.comment,
+          ownerReply: rv.owner_reply,
+          ownerRepliedAt: rv.owner_replied_at,
+          createdAt: rv.created_at
+        })),
+        createdAt: p.created_at,
+        updatedAt: p.updated_at
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PATCH /api/places/:id — pembaruan informasi tempat oleh Place Owner terverifikasi atau Admin
+// Pemilik TIDAK bisa mengubah rating kebisingan komunitas.
+router.patch("/:id", authenticate, async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(404).json({
+      success: false,
+      error: { code: "PLACE_NOT_FOUND", message: "Tempat tidak ditemukan." }
+    });
+  }
+
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+
+    const { rows: existingRows } = await client.query(
+      "SELECT id, owner_id FROM places WHERE id = $1 FOR UPDATE",
+      [id]
+    );
+    if (existingRows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({
+        success: false,
+        error: { code: "PLACE_NOT_FOUND", message: "Tempat tidak ditemukan." }
+      });
+    }
+
+    const place = existingRows[0];
+    const isAdmin = req.user.role === "admin";
+    const isVerifiedOwner = req.user.role === "place_owner" && place.owner_id === req.user.id;
+
+    if (!isAdmin && !isVerifiedOwner) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({
+        success: false,
+        error: {
+          code: "FORBIDDEN",
+          message: "Hanya pemilik tempat yang terverifikasi atau admin yang dapat mengubah informasi tempat ini."
+        }
+      });
+    }
+
+    const { description, operatingHours, facilityIds, photoUrls } = req.body ?? {};
+    const updates = [];
+    const values = [];
+
+    if (description !== undefined) {
+      if (typeof description !== "string" || description.trim().length > 2000) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Deskripsi maksimal 2000 karakter." }
+        });
+      }
+      values.push(description.trim());
+      updates.push(`description = $${values.length}`);
+    }
+
+    if (operatingHours !== undefined) {
+      if (typeof operatingHours !== "string" || operatingHours.trim().length > 100) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Jam operasional maksimal 100 karakter." }
+        });
+      }
+      values.push(operatingHours.trim());
+      updates.push(`operating_hours = $${values.length}`);
+    }
+
+    if (updates.length > 0) {
+      updates.push("updated_at = CURRENT_TIMESTAMP");
+      values.push(id);
+      await client.query(`UPDATE places SET ${updates.join(", ")} WHERE id = $${values.length}`, values);
+    }
+
+    if (facilityIds !== undefined) {
+      if (!Array.isArray(facilityIds)) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "facilityIds harus berupa array." }
+        });
+      }
+      const cleanFacIds = [...new Set(facilityIds.map(Number).filter((fid) => Number.isInteger(fid) && fid > 0))];
+      if (cleanFacIds.length > 0) {
+        const { rows: validFacs } = await client.query(
+          "SELECT id FROM facilities WHERE id = ANY($1::int[])",
+          [cleanFacIds]
+        );
+        if (validFacs.length !== cleanFacIds.length) {
+          await client.query("ROLLBACK");
+          return res.status(400).json({
+            success: false,
+            error: { code: "VALIDATION_ERROR", message: "Terdapat ID fasilitas yang tidak valid." }
+          });
+        }
+      }
+
+      await client.query("DELETE FROM place_facilities WHERE place_id = $1", [id]);
+      for (const fid of cleanFacIds) {
+        await client.query(
+          "INSERT INTO place_facilities (place_id, facility_id) VALUES ($1, $2)",
+          [id, fid]
+        );
+      }
+    }
+
+    if (photoUrls !== undefined) {
+      if (!Array.isArray(photoUrls) || photoUrls.length > 6) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Daftar foto maksimal 6 URL." }
+        });
+      }
+      const cleanUrls = photoUrls.map((u) => (typeof u === "string" ? u.trim() : "")).filter(Boolean);
+      for (const url of cleanUrls) {
+        if (!isValidHttpUrl(url)) {
+          await client.query("ROLLBACK");
+          return res.status(400).json({
+            success: false,
+            error: { code: "VALIDATION_ERROR", message: `URL foto tidak valid: ${url}` }
+          });
+        }
+      }
+
+      await client.query("DELETE FROM place_photos WHERE place_id = $1", [id]);
+      for (let i = 0; i < cleanUrls.length; i++) {
+        await client.query(
+          "INSERT INTO place_photos (place_id, photo_url, is_primary, uploaded_by) VALUES ($1, $2, $3, $4)",
+          [id, cleanUrls[i], i === 0, req.user.id]
+        );
+      }
+    }
+
+    await client.query("COMMIT");
+
+    return res.status(200).json({
+      success: true,
+      data: { message: "Informasi tempat berhasil diperbarui." }
+    });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    next(err);
+  } finally {
+    client.release();
   }
 });
 

@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from "vue";
+import { RouterLink } from "vue-router";
 import NoiseBadge from "./NoiseBadge.vue";
 
 const props = defineProps({
@@ -31,7 +32,7 @@ const remainingFacilities = computed(() => Math.max(0, (props.place.facilities |
 </script>
 
 <template>
-  <article class="place-card">
+  <RouterLink :to="`/places/${place.id}`" class="place-card">
     <div class="card-cover" :class="`cover-${categorySlug}`">
       <img v-if="place.primaryPhoto" :src="place.primaryPhoto" :alt="place.name" />
 
@@ -121,7 +122,7 @@ const remainingFacilities = computed(() => Math.max(0, (props.place.facilities |
         <span class="hours tabular">{{ place.operatingHours }}</span>
       </div>
     </div>
-  </article>
+  </RouterLink>
 </template>
 
 <style scoped>

@@ -2,11 +2,13 @@
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import { apiFetch } from "../services/api.js";
+import { useAmbientMusic } from "../composables/useAmbientMusic.js";
 import BaseButton from "../components/BaseButton.vue";
 import PlaceCard from "../components/PlaceCard.vue";
 import EmptyState from "../components/EmptyState.vue";
 
 const router = useRouter();
+const { isPlaying, toggleMusic, initAutoplay } = useAmbientMusic();
 const searchQuery = ref("");
 const activeLevel = ref(2);
 const places = ref([]);
@@ -85,6 +87,7 @@ function exploreByNoise(level) {
 }
 
 onMounted(async () => {
+  initAutoplay();
   try {
     const res = await apiFetch("/places?limit=4");
     places.value = res.data || [];
@@ -126,16 +129,31 @@ onMounted(async () => {
             <BaseButton type="submit" variant="accent">Telusuri</BaseButton>
           </form>
 
-          <div class="quick-tags">
-            <span class="quick-label">Kebutuhan populer:</span>
+          <div class="hero-meta-row">
+            <div class="quick-tags">
+              <span class="quick-label">Kebutuhan populer:</span>
+              <button
+                v-for="act in QUICK_ACTIVITIES"
+                :key="act"
+                type="button"
+                class="tag-chip"
+                @click="handleSearch(act)"
+              >
+                {{ act }}
+              </button>
+            </div>
+
             <button
-              v-for="act in QUICK_ACTIVITIES"
-              :key="act"
               type="button"
-              class="tag-chip"
-              @click="handleSearch(act)"
+              class="music-toggle"
+              :class="{ active: isPlaying }"
+              :aria-pressed="isPlaying"
+              @click="toggleMusic"
             >
-              {{ act }}
+              <span class="music-bars" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </span>
+              <span>{{ isPlaying ? "Musik Latar: Aktif (Matikan)" : "Musik Latar: Mati (Putar)" }}</span>
             </button>
           </div>
         </div>
@@ -339,12 +357,73 @@ h1 {
   outline: none;
 }
 
-.quick-tags {
+.hero-meta-row {
   margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.quick-tags {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.music-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(246, 244, 239, 0.36);
+  background: rgba(16, 36, 32, 0.65);
+  backdrop-filter: blur(8px);
+  color: #f6f4ef;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.music-toggle:hover {
+  background: rgba(246, 244, 239, 0.22);
+  border-color: #ffffff;
+}
+
+.music-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 12px;
+}
+
+.music-bars span {
+  width: 2.5px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(246, 244, 239, 0.6);
+  transition: height 0.2s ease, background-color 0.2s ease;
+}
+
+.music-toggle.active .music-bars span {
+  background: #a7f3d0;
+  animation: eqPulse 1.1s ease-in-out infinite;
+}
+
+.music-toggle.active .music-bars span:nth-child(2) {
+  animation-delay: 0.25s;
+}
+
+.music-toggle.active .music-bars span:nth-child(3) {
+  animation-delay: 0.5s;
+}
+
+@keyframes eqPulse {
+  0%, 100% { height: 4px; }
+  50% { height: 12px; }
 }
 
 .quick-label {

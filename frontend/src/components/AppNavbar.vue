@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth.js";
 import BaseButton from "./BaseButton.vue";
@@ -7,6 +7,8 @@ import BaseButton from "./BaseButton.vue";
 const authStore = useAuthStore();
 const router = useRouter();
 const mobileOpen = ref(false);
+const moreOpen = ref(false);
+const moreMenuRef = ref(null);
 
 const ROLE_LABELS = {
   user: "Kontributor",
@@ -16,13 +18,36 @@ const ROLE_LABELS = {
 
 async function handleLogout() {
   await authStore.logout();
-  mobileOpen.value = false;
+  closeMenu();
   router.push("/");
 }
 
 function closeMenu() {
   mobileOpen.value = false;
+  moreOpen.value = false;
 }
+
+function handleOutsideClick(e) {
+  if (moreMenuRef.value && !moreMenuRef.value.contains(e.target)) {
+    moreOpen.value = false;
+  }
+}
+
+function handleEscape(e) {
+  if (e.key === "Escape") {
+    moreOpen.value = false;
+  }
+}
+
+onMounted(() => {
+  document.addEventListener("click", handleOutsideClick);
+  document.addEventListener("keydown", handleEscape);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("click", handleOutsideClick);
+  document.removeEventListener("keydown", handleEscape);
+});
 </script>
 
 <template>
@@ -68,14 +93,71 @@ function closeMenu() {
           >
             Favorit
           </RouterLink>
-          <RouterLink
-            v-if="authStore.user?.role === 'admin'"
-            to="/admin/moderation"
-            class="nav-link"
-            @click="closeMenu"
-          >
-            Moderasi
-          </RouterLink>
+
+          <!-- Desktop 3-dots menu for Dashboard / Kelola Tempat / Admin -->
+          <div v-if="authStore.isAuthenticated" ref="moreMenuRef" class="more-wrap desktop-only">
+            <button
+              type="button"
+              class="more-btn"
+              :aria-expanded="moreOpen"
+              aria-haspopup="menu"
+              aria-label="Menu Dashboard dan Administrasi"
+              @click="moreOpen = !moreOpen"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="19" cy="12" r="2" />
+              </svg>
+            </button>
+
+            <div v-if="moreOpen" class="more-dropdown" role="menu">
+              <RouterLink to="/dashboard" class="dropdown-item" role="menuitem" @click="closeMenu">
+                Dashboard Saya
+              </RouterLink>
+              <RouterLink
+                v-if="['place_owner', 'admin'].includes(authStore.user?.role)"
+                to="/owner"
+                class="dropdown-item"
+                role="menuitem"
+                @click="closeMenu"
+              >
+                Kelola Tempat
+              </RouterLink>
+              <RouterLink
+                v-if="authStore.user?.role === 'admin'"
+                to="/admin"
+                class="dropdown-item"
+                role="menuitem"
+                @click="closeMenu"
+              >
+                Panel Admin
+              </RouterLink>
+            </div>
+          </div>
+
+          <!-- Mobile flat links inside hamburger drawer -->
+          <template v-if="authStore.isAuthenticated">
+            <RouterLink to="/dashboard" class="nav-link mobile-only" @click="closeMenu">
+              Dashboard Saya
+            </RouterLink>
+            <RouterLink
+              v-if="['place_owner', 'admin'].includes(authStore.user?.role)"
+              to="/owner"
+              class="nav-link mobile-only"
+              @click="closeMenu"
+            >
+              Kelola Tempat
+            </RouterLink>
+            <RouterLink
+              v-if="authStore.user?.role === 'admin'"
+              to="/admin"
+              class="nav-link mobile-only"
+              @click="closeMenu"
+            >
+              Panel Admin
+            </RouterLink>
+          </template>
         </div>
 
         <div class="nav-actions">
@@ -115,7 +197,7 @@ function closeMenu() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 28px;
+  gap: 24px;
   flex-wrap: wrap;
 }
 
@@ -124,6 +206,7 @@ function closeMenu() {
   align-items: center;
   gap: 11px;
   color: var(--color-text);
+  flex-shrink: 0;
 }
 
 .brand-emblem {
@@ -185,8 +268,8 @@ function closeMenu() {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 24px;
-  margin-left: 16px;
+  gap: 20px;
+  margin-left: 12px;
 }
 
 .nav-link {
@@ -194,6 +277,7 @@ function closeMenu() {
   padding: 6px 2px;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--color-text-muted);
   transition: color 0.16s ease;
 }
@@ -223,10 +307,72 @@ function closeMenu() {
   transform: scaleX(1);
 }
 
+/* 3-dots dropdown */
+.more-wrap {
+  position: relative;
+}
+
+.more-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.more-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-surface-paper);
+}
+
+.more-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 190px;
+  padding: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 60;
+}
+
+.dropdown-item {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dropdown-item:hover,
+.dropdown-item.router-link-exact-active {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.mobile-only {
+  display: none;
+}
+
 .nav-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .user-chip {
@@ -238,6 +384,7 @@ function closeMenu() {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   font-size: 13px;
+  white-space: nowrap;
 }
 
 .user-name {
@@ -251,6 +398,7 @@ function closeMenu() {
   color: var(--color-primary);
   font-size: 11px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 @media (max-width: 820px) {
@@ -261,6 +409,14 @@ function closeMenu() {
 
   .menu-toggle {
     display: flex;
+  }
+
+  .desktop-only {
+    display: none;
+  }
+
+  .mobile-only {
+    display: inline-block;
   }
 
   .nav-collapse {

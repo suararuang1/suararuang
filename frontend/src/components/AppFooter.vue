@@ -26,6 +26,7 @@ import { RouterLink } from "vue-router";
 
         <div class="col">
           <h4>Komunitas</h4>
+          <RouterLink to="/dashboard">Dashboard Saya</RouterLink>
           <RouterLink to="/login">Masuk</RouterLink>
           <RouterLink to="/register">Daftar Kontributor</RouterLink>
           <RouterLink to="/profile">Profil Saya</RouterLink>

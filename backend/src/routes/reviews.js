@@ -11,6 +11,41 @@ function validationError(res, message, status = 400, code = "VALIDATION_ERROR") 
   });
 }
 
+// GET /api/reviews — admin melihat seluruh ulasan untuk moderasi
+router.get("/", authenticate, authorize("admin"), async (req, res, next) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT r.id, r.place_id, p.name AS place_name, r.user_id, u.name AS user_name,
+              r.comment, r.owner_reply, r.is_hidden, r.created_at
+       FROM reviews r
+       JOIN places p ON p.id = r.place_id
+       JOIN users u ON u.id = r.user_id
+       ORDER BY r.created_at DESC
+       LIMIT 100`
+    );
+
+    const data = rows.map((r) => ({
+      id: r.id,
+      placeId: r.place_id,
+      placeName: r.place_name,
+      userId: r.user_id,
+      userName: r.user_name,
+      comment: r.comment,
+      ownerReply: r.owner_reply,
+      isHidden: r.is_hidden,
+      createdAt: r.created_at
+    }));
+
+    return res.status(200).json({
+      success: true,
+      data,
+      meta: { jumlah: data.length }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // POST /api/reviews — menulis ulasan baru pada tempat
 router.post("/", authenticate, async (req, res, next) => {
   try {

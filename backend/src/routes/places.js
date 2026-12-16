@@ -1,6 +1,6 @@
 import { Router } from "express";
 import db from "../config/db.js";
-import { authenticate, optionalAuthenticate } from "../middleware/auth.js";
+import { authenticate, authorize, optionalAuthenticate } from "../middleware/auth.js";
 
 const router = Router();
 const VALID_PRICES = new Set(["free", "budget", "moderate", "expensive"]);
@@ -555,6 +555,31 @@ router.patch("/:id", authenticate, async (req, res, next) => {
     next(err);
   } finally {
     client.release();
+  }
+});
+
+// DELETE /api/places/:id — admin menghapus tempat
+router.delete("/:id", authenticate, authorize("admin"), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "PLACE_NOT_FOUND", message: "Tempat tidak ditemukan." }
+      });
+    }
+
+    const result = await db.query("DELETE FROM places WHERE id = $1", [id]);
+    if (result.rowCount === 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "PLACE_NOT_FOUND", message: "Tempat tidak ditemukan." }
+      });
+    }
+
+    return res.status(200).json({ success: true, data: { deletedId: id } });
+  } catch (err) {
+    next(err);
   }
 });
 

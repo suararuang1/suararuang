@@ -110,4 +110,54 @@ router.get("/", authenticate, authorize("admin"), async (req, res, next) => {
   }
 });
 
+// PATCH /api/users/:id/role — khusus admin untuk mengubah role pengguna (dilarang mengubah akun sendiri)
+router.patch("/:id/role", authenticate, authorize("admin"), async (req, res, next) => {
+  try {
+    const targetId = Number(req.params.id);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "USER_NOT_FOUND", message: "Pengguna tidak ditemukan." }
+      });
+    }
+
+    if (targetId === req.user.id) {
+      return res.status(400).json({
+        success: false,
+        error: { code: "CANNOT_CHANGE_OWN_ROLE", message: "Admin tidak dapat mengubah peran akunnya sendiri." }
+      });
+    }
+
+    const { role } = req.body ?? {};
+    if (!["user", "place_owner", "admin"].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: "Role harus user, place_owner, atau admin." }
+      });
+    }
+
+    const { rows } = await db.query(
+      `UPDATE users
+       SET role = $1, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2
+       RETURNING id, name, email, role, avatar_url, created_at, updated_at`,
+      [role, targetId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "USER_NOT_FOUND", message: "Pengguna tidak ditemukan." }
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: { user: sanitizeUser(rows[0]) }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;

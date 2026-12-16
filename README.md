@@ -56,7 +56,7 @@ npm run dev
 
 Frontend berjalan di `http://localhost:5173` dan meneruskan request `/api/*` ke backend melalui Vite proxy.
 
-## Endpoint API Saat Ini (Phase 4)
+## Endpoint API Saat Ini (Phase 7)
 
 | Method | Endpoint | Akses | Keterangan |
 |---|---|---|---|
@@ -66,27 +66,16 @@ Frontend berjalan di `http://localhost:5173` dan meneruskan request `/api/*` ke 
 | POST | `/api/auth/logout` | Publik | Logout dan hapus JWT cookie |
 | GET | `/api/auth/me` | Login | Mengambil data pengguna yang sedang login |
 | PATCH | `/api/users/me` | Login | Memperbarui nama, avatar, atau password |
-| GET | `/api/users` | Admin | Mengambil daftar semua pengguna (RBAC) |
-| GET | `/api/categories` | Publik | Daftar kategori tempat |
-| GET | `/api/facilities` | Publik | Daftar fasilitas master |
+| GET, PATCH | `/api/users`, `/api/users/:id/role` | Admin | Daftar pengguna & perubahan role (RBAC) |
+| GET, POST, DELETE | `/api/categories`, `/api/facilities` | Publik / Admin | Daftar & kelola kategori tempat dan fasilitas |
 | GET | `/api/locations` | Publik | Daftar kota & wilayah unik |
-| GET | `/api/places` | Publik | Pencarian, filter multi-kriteria (`q`, `category`, `city`, `district`, `noise`, `priceRange`, `facilities`), & sorting |
-| GET | `/api/places/:id` | Publik | Detail lengkap tempat, peta, fasilitas, & statistik 1–5 |
-| PATCH | `/api/places/:id` | Owner / Admin | Pembaruan info tempat oleh pemilik terverifikasi |
-| POST | `/api/place-submissions/check-duplicate` | Login | Pemeriksaan duplikasi nama/alamat/koordinat |
-| POST | `/api/place-submissions` | Login | Mengajukan tempat baru (`status: pending`) |
-| GET | `/api/place-submissions/mine` | Login | Riwayat pengajuan tempat pengguna |
-| GET | `/api/place-submissions` | Admin | Daftar pengajuan tempat untuk moderasi |
-| PATCH | `/api/place-submissions/:id/review` | Admin | Menyetujui / menolak pengajuan (SQL Transaction) |
-| POST | `/api/place-claims` | Login | Mengajukan klaim kepemilikan tempat |
-| GET | `/api/place-claims/mine` | Login | Riwayat klaim milik pengguna |
-| GET | `/api/place-claims` | Admin | Daftar klaim kepemilikan untuk moderasi |
-| PATCH | `/api/place-claims/:id/review` | Admin | Verifikasi klaim kepemilikan (SQL Transaction) |
-| POST | `/api/noise-ratings` | Login | Mengirim penilaian kebisingan komunitas (1–5) |
-| GET | `/api/noise-ratings/mine` | Login | Riwayat penilaian kebisingan pengguna |
-| POST | `/api/reviews` | Login | Menulis ulasan tempat |
-| PATCH | `/api/reviews/:id/reply` | Place Owner | Tanggapan resmi pemilik tempat atas ulasan |
-| PATCH | `/api/reviews/:id/moderate` | Admin | Menyembunyikan / menampilkan ulasan |
+| GET, PATCH, DELETE | `/api/places`, `/api/places/:id` | Publik / Owner / Admin | Pencarian, detail, kelola info owner, & hapus tempat |
+| POST, GET, PATCH | `/api/place-submissions` | Login / Admin | Pengajuan tempat baru, deteksi duplikasi, & verifikasi |
+| POST, GET, PATCH | `/api/place-claims` | Login / Admin | Klaim kepemilikan & verifikasi admin |
+| POST, GET | `/api/noise-ratings` | Login | Penilaian kebisingan komunitas (1–5) & riwayat |
+| GET, POST, PATCH | `/api/reviews` | Login / Owner / Admin | Ulasan, tanggapan pemilik, & moderasi admin |
 | GET, POST, DELETE | `/api/favorites` | Login | Daftar, simpan, & hapus tempat favorit |
-| POST | `/api/reports` | Login | Melaporkan tempat atau ulasan bermasalah |
-| GET, PATCH | `/api/reports` | Admin | Daftar & penyelesaian laporan moderasi |
+| POST, GET, PATCH | `/api/reports` | Login / Admin | Pelaporan & penyelesaian moderasi |
+| GET | `/api/dashboard/user` | Login | Ringkasan & riwayat kontribusi pribadi |
+| GET | `/api/dashboard/owner` | Place Owner / Admin | Dashboard tempat milik sendiri & ulasan |
+| GET | `/api/dashboard/admin` | Admin | Statistik komunitas & aktivitas terbaru |

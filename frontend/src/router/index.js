@@ -5,7 +5,9 @@ import ExploreView from "../views/ExploreView.vue";
 import PlaceDetailView from "../views/PlaceDetailView.vue";
 import SubmitPlaceView from "../views/SubmitPlaceView.vue";
 import FavoritesView from "../views/FavoritesView.vue";
-import AdminModerationView from "../views/AdminModerationView.vue";
+import UserDashboardView from "../views/UserDashboardView.vue";
+import OwnerDashboardView from "../views/OwnerDashboardView.vue";
+import AdminDashboardView from "../views/AdminDashboardView.vue";
 import LoginView from "../views/LoginView.vue";
 import RegisterView from "../views/RegisterView.vue";
 import ProfileView from "../views/ProfileView.vue";
@@ -29,10 +31,26 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
-      path: "/admin/moderation",
-      name: "admin-moderation",
-      component: AdminModerationView,
+      path: "/dashboard",
+      name: "dashboard",
+      component: UserDashboardView,
+      meta: { requiresAuth: true }
+    },
+    {
+      path: "/owner",
+      name: "owner-dashboard",
+      component: OwnerDashboardView,
+      meta: { requiresAuth: true, requiresOwner: true }
+    },
+    {
+      path: "/admin",
+      name: "admin-dashboard",
+      component: AdminDashboardView,
       meta: { requiresAuth: true, requiresAdmin: true }
+    },
+    {
+      path: "/admin/moderation",
+      redirect: { name: "admin-dashboard" }
     },
     {
       path: "/login",
@@ -66,6 +84,13 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.requiresAdmin && authStore.user?.role !== "admin") {
+    return { name: "home" };
+  }
+
+  if (
+    to.meta.requiresOwner &&
+    !["place_owner", "admin"].includes(authStore.user?.role)
+  ) {
     return { name: "home" };
   }
 

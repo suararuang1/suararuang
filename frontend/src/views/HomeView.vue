@@ -162,7 +162,7 @@ onMounted(async () => {
               }"
               @click="activeLevel = item.level"
             >
-              <span class="eq-pillar" :style="{ height: `${18 + item.level * 10}px` }"></span>
+              <span class="eq-pillar" :style="{ height: `${[10, 18, 28, 39, 52][item.level - 1]}px` }"></span>
               <span class="level-num tabular">0{{ item.level }}</span>
             </button>
           </div>
@@ -403,8 +403,8 @@ h1 {
   align-items: center;
   justify-content: flex-end;
   gap: 9px;
-  height: 98px;
-  padding: 10px 6px;
+  height: 102px;
+  padding: 12px 6px 10px;
   border-radius: 12px;
   border: 1px solid var(--color-border);
   background: var(--color-surface-paper);
@@ -425,6 +425,7 @@ h1 {
 
 .eq-pillar {
   width: 8px;
+  flex-shrink: 0;
   border-radius: 99px;
   background: var(--color-border-strong);
   transition: background-color 0.2s ease;

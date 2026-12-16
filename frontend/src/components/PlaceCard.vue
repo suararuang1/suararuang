@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
+import { resolveAssetUrl } from "../services/api.js";
 import NoiseBadge from "./NoiseBadge.vue";
 
 const props = defineProps({
@@ -34,7 +35,7 @@ const remainingFacilities = computed(() => Math.max(0, (props.place.facilities |
 <template>
   <RouterLink :to="`/places/${place.id}`" class="place-card">
     <div class="card-cover" :class="`cover-${categorySlug}`">
-      <img v-if="place.primaryPhoto" :src="place.primaryPhoto" :alt="place.name" />
+      <img v-if="place.primaryPhoto" :src="resolveAssetUrl(place.primaryPhoto)" :alt="place.name" />
 
       <!-- Bespoke Architectural & Acoustic SVG Cover Artwork -->
       <svg

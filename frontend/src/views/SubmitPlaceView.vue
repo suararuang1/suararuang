@@ -4,6 +4,7 @@ import { RouterLink } from "vue-router";
 import { apiFetch } from "../services/api.js";
 import BaseButton from "../components/BaseButton.vue";
 import PlaceMap from "../components/PlaceMap.vue";
+import PhotoUploader from "../components/PhotoUploader.vue";
 
 const categories = ref([]);
 const facilities = ref([]);
@@ -21,7 +22,7 @@ const form = ref({
   operatingHours: "",
   priceRange: "moderate",
   facilityIds: [],
-  photoUrlsText: "",
+  photoUrls: [],
   additionalInfo: ""
 });
 
@@ -57,11 +58,6 @@ async function handleSubmit() {
   submitting.value = true;
 
   try {
-    const photoUrls = form.value.photoUrlsText
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
     await apiFetch("/place-submissions", {
       method: "POST",
       body: JSON.stringify({
@@ -76,7 +72,7 @@ async function handleSubmit() {
         operatingHours: form.value.operatingHours,
         priceRange: form.value.priceRange,
         facilityIds: form.value.facilityIds,
-        photoUrls,
+        photoUrls: form.value.photoUrls,
         additionalInfo: form.value.additionalInfo,
         confirmNotDuplicate: confirmNotDuplicate.value
       })
@@ -97,7 +93,7 @@ async function handleSubmit() {
       operatingHours: "",
       priceRange: "moderate",
       facilityIds: [],
-      photoUrlsText: "",
+      photoUrls: [],
       additionalInfo: ""
     };
 
@@ -194,14 +190,11 @@ onMounted(loadInitialData);
         </div>
 
         <div class="form-group">
-          <label for="sub-photos" class="form-label">URL Foto Tempat (opsional, 1 URL per baris)</label>
-          <textarea
-            id="sub-photos"
-            v-model="form.photoUrlsText"
-            rows="2"
-            class="form-input"
-            placeholder="https://example.com/foto-tempat.jpg"
-          ></textarea>
+          <PhotoUploader
+            v-model="form.photoUrls"
+            :max-files="6"
+            label="Foto Tempat (opsional, pilih file gambar)"
+          />
         </div>
 
         <h2>2. Lokasi &amp; Titik Peta</h2>

@@ -2,6 +2,7 @@ import { Router } from "express";
 import db from "../config/db.js";
 import { authenticate, authorize } from "../middleware/auth.js";
 import { hashPassword, sanitizeUser, verifyPassword } from "../utils/auth.js";
+import { isValidPhotoRef } from "../utils/validators.js";
 
 const router = Router();
 
@@ -24,10 +25,10 @@ router.patch("/me", authenticate, async (req, res, next) => {
     }
 
     if (avatarUrl !== undefined) {
-      if (typeof avatarUrl !== "string" || avatarUrl.length > 500) {
+      if (typeof avatarUrl !== "string" || avatarUrl.length > 500 || (avatarUrl.trim() && !isValidPhotoRef(avatarUrl))) {
         return res.status(400).json({
           success: false,
-          error: { code: "VALIDATION_ERROR", message: "URL avatar tidak valid." }
+          error: { code: "VALIDATION_ERROR", message: "Referensi foto avatar tidak valid." }
         });
       }
       values.push(avatarUrl.trim());

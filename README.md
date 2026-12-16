@@ -6,15 +6,36 @@ Platform berbasis komunitas untuk menemukan tempat sesuai kebutuhan aktivitas da
 
 ```text
 suararuang/
-├── backend/     # REST API (Node.js + Express + PostgreSQL)
-└── frontend/    # Web App (Vue 3 + Vite + Vue Router + Pinia + Leaflet)
+├── backend/
+│   ├── database/
+│   │   ├── migrations/    # Migrasi SQL PostgreSQL berurutan
+│   │   ├── migrate.js
+│   │   └── seed.js
+│   ├── src/
+│   │   ├── config/        # Koneksi pool PostgreSQL (lokal & Neon SSL)
+│   │   ├── middleware/    # Logger, security headers, CORS, auth JWT, RBAC
+│   │   ├── routes/        # REST API endpoints
+│   │   └── utils/         # Auth helpers, duplicate detector, validators
+│   ├── tests/             # Integration test suite (node --test)
+│   └── server.js
+└── frontend/
+    ├── src/
+    │   ├── assets/        # Editorial Sanctuary design tokens & base CSS
+    │   ├── components/    # Navbar, Footer, PlaceCard, NoiseBadge, PlaceMap, PhotoUploader
+    │   ├── router/        # Vue Router + route guards per role
+    │   ├── services/      # API helper (VITE_API_BASE_URL & asset URL resolver)
+    │   ├── stores/        # Pinia auth store
+    │   └── views/         # Home, Explore, PlaceDetail, Submit, Favorites, Dashboards
+    └── vercel.json        # Konfigurasi SPA rewrite untuk Vercel
 ```
 
 ## Teknologi
 
 - **Frontend**: Vue 3, Vite, Vue Router, Pinia, Leaflet (OpenStreetMap), JavaScript, CSS
-- **Backend**: Node.js (`>=22`), Express 5, ES Modules, `bcryptjs`, `jsonwebtoken`, `cookie-parser`
-- **Database**: PostgreSQL 18 (`pg`)
+- **Backend**: Node.js (`>=22`), Express 5, ES Modules, `pg`, `bcryptjs`, `jsonwebtoken`, `cookie-parser`, `multer`
+- **Database**: PostgreSQL 18 (lokal / Neon cloud)
+
+---
 
 ## Menjalankan Proyek Secara Lokal
 
@@ -35,18 +56,16 @@ Akun demo hasil `seed`:
 - **Admin**: `admin@suararuang.id` / `Admin123!`
 - **User**: `user@suararuang.id` / `User123!`
 
-### 2. Jalankan Backend
+### 2. Jalankan Backend & Frontend
+
+Terminal 1 (Backend di `http://localhost:3000`):
 
 ```bash
 cd backend
 npm run dev
 ```
 
-Backend berjalan di `http://localhost:3000`.
-
-### 3. Jalankan Frontend
-
-Buka terminal baru:
+Terminal 2 (Frontend di `http://localhost:5173`):
 
 ```bash
 cd frontend
@@ -54,28 +73,86 @@ npm install
 npm run dev
 ```
 
-Frontend berjalan di `http://localhost:5173` dan meneruskan request `/api/*` ke backend melalui Vite proxy.
+---
 
-## Endpoint API Saat Ini (Phase 7)
+## Pengujian & Audit Keamanan
+
+Jalankan suite pengujian integrasi otomatis (`node --test`) untuk menguji auth, RBAC, upload foto, deteksi duplikasi, transaksi SQL, pencarian/filter, noise rating 1–5, ulasan, favorit, laporan, dan dashboard:
+
+```bash
+cd backend
+npm test
+```
+
+Build produksi frontend:
+
+```bash
+cd frontend
+npm run build
+```
+
+---
+
+## Panduan Deployment (Neon + Railway + Vercel)
+
+### 1. Database di Neon
+1. Buat proyek baru di [Neon](https://neon.tech) dan salin connection string **`DATABASE_URL`** (contoh: `postgresql://user:pass@ep-xxx.aws.neon.tech/neondb?sslmode=require`).
+2. Jalankan migrasi dan seed ke database Neon dari komputer Anda (atau melalui CLI):
+   ```bash
+   cd backend
+   DATABASE_URL="postgresql://..." npm run migrate
+   DATABASE_URL="postgresql://..." npm run seed
+   ```
+
+### 2. Backend di Railway
+1. Buat project baru di [Railway](https://railway.app) dari repository GitHub Anda, lalu atur **Root Directory** ke `backend`.
+2. Atur **Start Command** ke `npm start`.
+3. Tambahkan **Railway Volume** (mis. mount path `/data/uploads`) agar foto yang diunggah pengguna ke disk tidak terhapus saat redeploy.
+4. Isi Environment Variables di Railway:
+   - `NODE_ENV=production`
+   - `DATABASE_URL=<connection-string-neon>`
+   - `JWT_SECRET=<random-secret-minimal-32-karakter>`
+   - `JWT_EXPIRES_IN=7d`
+   - `UPLOAD_DIR=/data/uploads`
+   - `CORS_ORIGIN=https://<domain-vercel-anda>.vercel.app` *(wajib jika memanggil API lintas-domain tanpa Vercel Rewrites)*
+
+### 3. Frontend di Vercel
+1. Buat project baru di [Vercel](https://vercel.com), atur **Root Directory** ke `frontend` (Framework Preset: `Vite`, Build Command: `npm run build`, Output Directory: `dist`).
+2. Pilih salah satu metode koneksi ke backend Railway:
+   - **Opsi A (Direkomendasikan — Cookie First-Party via Vercel Rewrites)**:
+     Tambahkan rewrite untuk `/api/:path*` dan `/uploads/:path*` di [frontend/vercel.json](frontend/vercel.json) sebelum rule SPA fallback:
+     ```json
+     {
+       "rewrites": [
+         { "source": "/api/:path*", "destination": "https://<url-railway-anda>.up.railway.app/api/:path*" },
+         { "source": "/uploads/:path*", "destination": "https://<url-railway-anda>.up.railway.app/uploads/:path*" },
+         { "source": "/(.*)", "destination": "/index.html" }
+       ]
+     }
+     ```
+     Dengan cara ini `VITE_API_BASE_URL` cukup dikosongkan.
+   - **Opsi B (Lintas-Domain langsung via CORS)**:
+     Isi Environment Variable di Vercel: `VITE_API_BASE_URL=https://<url-railway-anda>.up.railway.app` dan pastikan `CORS_ORIGIN` di Railway berisi URL Vercel Anda.
+
+---
+
+## Ringkasan Endpoint API
 
 | Method | Endpoint | Akses | Keterangan |
 |---|---|---|---|
-| GET | `/api/health` | Publik | Memeriksa status API & koneksi PostgreSQL |
-| POST | `/api/auth/register` | Publik | Registrasi pengguna baru (`role: user`) |
-| POST | `/api/auth/login` | Publik | Login dan set `HttpOnly` JWT cookie |
-| POST | `/api/auth/logout` | Publik | Logout dan hapus JWT cookie |
-| GET | `/api/auth/me` | Login | Mengambil data pengguna yang sedang login |
-| PATCH | `/api/users/me` | Login | Memperbarui nama, avatar, atau password |
-| GET, PATCH | `/api/users`, `/api/users/:id/role` | Admin | Daftar pengguna & perubahan role (RBAC) |
-| GET, POST, DELETE | `/api/categories`, `/api/facilities` | Publik / Admin | Daftar & kelola kategori tempat dan fasilitas |
+| GET | `/api/health` | Publik | Status API & koneksi PostgreSQL |
+| POST | `/api/auth/register`, `/login`, `/logout` | Publik | Registrasi (`user`), login `HttpOnly` JWT, logout |
+| GET | `/api/auth/me` | Login | Profil pengguna saat ini |
+| PATCH | `/api/users/me` | Login | Update nama, avatar, atau password |
+| GET, PATCH | `/api/users`, `/api/users/:id/role` | Admin | Daftar pengguna & ubah role (RBAC) |
+| GET, POST, DELETE | `/api/categories`, `/api/facilities` | Publik / Admin | Daftar & kelola kategori dan fasilitas |
 | GET | `/api/locations` | Publik | Daftar kota & wilayah unik |
-| GET, PATCH, DELETE | `/api/places`, `/api/places/:id` | Publik / Owner / Admin | Pencarian, detail, kelola info owner, & hapus tempat |
+| GET, PATCH, DELETE | `/api/places`, `/api/places/:id` | Publik / Owner / Admin | Pencarian, filter AND, detail, kelola info, & hapus tempat |
 | POST, GET, PATCH | `/api/place-submissions` | Login / Admin | Pengajuan tempat baru, deteksi duplikasi, & verifikasi |
 | POST, GET, PATCH | `/api/place-claims` | Login / Admin | Klaim kepemilikan & verifikasi admin |
 | POST, GET | `/api/noise-ratings` | Login | Penilaian kebisingan komunitas (1–5) & riwayat |
 | GET, POST, PATCH | `/api/reviews` | Login / Owner / Admin | Ulasan, tanggapan pemilik, & moderasi admin |
 | GET, POST, DELETE | `/api/favorites` | Login | Daftar, simpan, & hapus tempat favorit |
 | POST, GET, PATCH | `/api/reports` | Login / Admin | Pelaporan & penyelesaian moderasi |
-| GET | `/api/dashboard/user` | Login | Ringkasan & riwayat kontribusi pribadi |
-| GET | `/api/dashboard/owner` | Place Owner / Admin | Dashboard tempat milik sendiri & ulasan |
-| GET | `/api/dashboard/admin` | Admin | Statistik komunitas & aktivitas terbaru |
+| GET | `/api/dashboard/user`, `/owner`, `/admin` | Login / Owner / Admin | Dashboard kontribusi, pemilik, & admin |
+| POST | `/api/uploads/photos` | Login | Unggah file foto (JPG/PNG/WebP, maks 6 file) |

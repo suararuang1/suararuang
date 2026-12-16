@@ -31,7 +31,8 @@ const INITIAL_PLACES = [
     longitude: 100.354278,
     operatingHours: "08:00 - 22:00",
     priceRange: "budget",
-    facilitySlugs: ["wifi", "stopkontak", "indoor", "makanan-minuman"]
+    facilitySlugs: ["wifi", "stopkontak", "indoor", "makanan-minuman"],
+    photoUrl: "/images/places/kopi-sudut.jpg"
   },
   {
     name: "Ruang Fokus Coworking",
@@ -44,7 +45,8 @@ const INITIAL_PLACES = [
     longitude: 100.36945,
     operatingHours: "09:00 - 21:00",
     priceRange: "moderate",
-    facilitySlugs: ["wifi", "stopkontak", "ac", "toilet", "indoor"]
+    facilitySlugs: ["wifi", "stopkontak", "ac", "toilet", "indoor"],
+    photoUrl: "/images/places/ruang-fokus-coworking.jpg"
   },
   {
     name: "Taman Baca Senja",
@@ -57,7 +59,8 @@ const INITIAL_PLACES = [
     longitude: 100.35118,
     operatingHours: "10:00 - 20:00",
     priceRange: "free",
-    facilitySlugs: ["wifi", "outdoor", "toilet"]
+    facilitySlugs: ["wifi", "outdoor", "toilet"],
+    photoUrl: "/images/places/taman-baca-senja.jpg"
   },
   {
     name: "Warung Kopi Riuh",
@@ -70,7 +73,8 @@ const INITIAL_PLACES = [
     longitude: 100.36012,
     operatingHours: "11:00 - 24:00",
     priceRange: "budget",
-    facilitySlugs: ["wifi", "outdoor", "parkir", "makanan-minuman"]
+    facilitySlugs: ["wifi", "outdoor", "parkir", "makanan-minuman"],
+    photoUrl: "/images/places/warung-kopi-riuh.jpg"
   }
 ];
 
@@ -162,6 +166,14 @@ async function runSeed() {
               [placeId, facMap[fSlug]]
             );
           }
+        }
+
+        if (p.photoUrl) {
+          await client.query(
+            `INSERT INTO place_photos (place_id, photo_url, caption, is_primary, uploaded_by)
+             VALUES ($1, $2, $3, TRUE, $4)`,
+            [placeId, p.photoUrl, p.name, adminId]
+          );
         }
       }
     }

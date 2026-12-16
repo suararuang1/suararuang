@@ -1,6 +1,7 @@
 import { Router } from "express";
 import db from "../config/db.js";
 import { authenticate, authorize, optionalAuthenticate } from "../middleware/auth.js";
+import { isValidPhotoRef } from "../utils/validators.js";
 
 const router = Router();
 const VALID_PRICES = new Set(["free", "budget", "moderate", "expensive"]);
@@ -11,16 +12,6 @@ const NOISE_MAX_THRESHOLDS = {
   4: 4.5,
   5: 5.0
 };
-
-function isValidHttpUrl(str) {
-  if (typeof str !== "string" || !str.trim()) return false;
-  try {
-    const parsed = new URL(str.trim());
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
 
 // GET /api/places — pencarian, filter multi-kriteria, dan pengurutan tempat publik
 router.get("/", async (req, res, next) => {
@@ -526,11 +517,11 @@ router.patch("/:id", authenticate, async (req, res, next) => {
       }
       const cleanUrls = photoUrls.map((u) => (typeof u === "string" ? u.trim() : "")).filter(Boolean);
       for (const url of cleanUrls) {
-        if (!isValidHttpUrl(url)) {
+        if (!isValidPhotoRef(url)) {
           await client.query("ROLLBACK");
           return res.status(400).json({
             success: false,
-            error: { code: "VALIDATION_ERROR", message: `URL foto tidak valid: ${url}` }
+            error: { code: "VALIDATION_ERROR", message: `Referensi foto tidak valid: ${url}` }
           });
         }
       }

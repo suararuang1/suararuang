@@ -2,6 +2,7 @@ import { Router } from "express";
 import db from "../config/db.js";
 import { authenticate, authorize } from "../middleware/auth.js";
 import { findPossibleDuplicates } from "../utils/duplicate-detector.js";
+import { isValidPhotoRef } from "../utils/validators.js";
 
 const router = Router();
 const PRICE_RANGES = ["free", "budget", "moderate", "expensive"];
@@ -11,16 +12,6 @@ function validationError(res, message, status = 400, code = "VALIDATION_ERROR") 
     success: false,
     error: { code, message }
   });
-}
-
-function isValidHttpUrl(str) {
-  if (typeof str !== "string" || !str.trim()) return false;
-  try {
-    const parsed = new URL(str.trim());
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
 }
 
 function formatSubmission(row) {
@@ -145,8 +136,8 @@ router.post("/", authenticate, async (req, res, next) => {
       .map((u) => (typeof u === "string" ? u.trim() : ""))
       .filter(Boolean);
     for (const url of cleanPhotoUrls) {
-      if (!isValidHttpUrl(url)) {
-        return validationError(res, `URL foto tidak valid: ${url}`);
+      if (!isValidPhotoRef(url)) {
+        return validationError(res, `Referensi foto tidak valid: ${url}`);
       }
     }
 

@@ -1,11 +1,12 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
-import { apiFetch } from "../services/api.js";
+import { apiFetch, resolveAssetUrl } from "../services/api.js";
 import { useAuthStore } from "../stores/auth.js";
 import BaseButton from "../components/BaseButton.vue";
 import NoiseBadge from "../components/NoiseBadge.vue";
 import PlaceMap from "../components/PlaceMap.vue";
+import PhotoUploader from "../components/PhotoUploader.vue";
 import EmptyState from "../components/EmptyState.vue";
 
 const route = useRoute();
@@ -56,7 +57,7 @@ const claimError = ref("");
 
 // Owner edit state
 const showOwnerEdit = ref(false);
-const editForm = ref({ description: "", operatingHours: "", facilityIds: [], photoUrlsText: "" });
+const editForm = ref({ description: "", operatingHours: "", facilityIds: [], photoUrls: [] });
 const editLoading = ref(false);
 const editSuccess = ref("");
 const editError = ref("");
@@ -101,7 +102,7 @@ function syncEditForm() {
     description: place.value.description || "",
     operatingHours: place.value.operatingHours || "",
     facilityIds: (place.value.facilities || []).map((f) => f.id),
-    photoUrlsText: (place.value.photos || []).map((p) => p.photoUrl).join("\n")
+    photoUrls: (place.value.photos || []).map((p) => p.photoUrl)
   };
 }
 
@@ -262,18 +263,13 @@ async function saveOwnerChanges() {
   editSuccess.value = "";
   editError.value = "";
   try {
-    const photoUrls = editForm.value.photoUrlsText
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
     await apiFetch(`/places/${place.value.id}`, {
       method: "PATCH",
       body: JSON.stringify({
         description: editForm.value.description,
         operatingHours: editForm.value.operatingHours,
         facilityIds: editForm.value.facilityIds,
-        photoUrls
+        photoUrls: editForm.value.photoUrls
       })
     });
     editSuccess.value = "Informasi tempat berhasil diperbarui.";
@@ -413,14 +409,11 @@ onMounted(loadPlace);
           </div>
 
           <div class="form-group">
-            <label for="edit-photos" class="form-label">URL Foto (1 URL per baris, maks 6)</label>
-            <textarea
-              id="edit-photos"
-              v-model="editForm.photoUrlsText"
-              rows="3"
-              class="form-input"
-              placeholder="https://example.com/foto1.jpg"
-            ></textarea>
+            <PhotoUploader
+              v-model="editForm.photoUrls"
+              :max-files="6"
+              label="Foto Tempat (unggah JPG, PNG, WebP)"
+            />
           </div>
 
           <BaseButton type="submit" variant="primary" :disabled="editLoading">
@@ -432,7 +425,7 @@ onMounted(loadPlace);
       <!-- Photos Gallery -->
       <section v-if="place.photos.length > 0" class="photo-grid">
         <div v-for="ph in place.photos" :key="ph.id" class="photo-item">
-          <img :src="ph.photoUrl" :alt="ph.caption || place.name" />
+          <img :src="resolveAssetUrl(ph.photoUrl)" :alt="ph.caption || place.name" />
         </div>
       </section>
 

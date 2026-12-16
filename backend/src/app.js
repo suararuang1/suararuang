@@ -12,16 +12,22 @@ import reviewsRouter from "./routes/reviews.js";
 import favoritesRouter from "./routes/favorites.js";
 import reportsRouter from "./routes/reports.js";
 import dashboardRouter from "./routes/dashboard.js";
+import uploadsRouter, { UPLOADS_DIR } from "./routes/uploads.js";
 import { catatRequest } from "./middleware/catat-request.js";
+import { corsMiddleware, securityHeaders } from "./middleware/security.js";
 import { routeTidakDitemukan } from "./middleware/not-found.js";
 import { tanganiError } from "./middleware/error-handler.js";
 
 const app = express();
 
+app.set("trust proxy", 1);
 app.disable("x-powered-by");
+app.use(securityHeaders);
+app.use(corsMiddleware);
 app.use(catatRequest);
 app.use(cookieParser());
 app.use(express.json({ limit: "20kb" }));
+app.use("/uploads", express.static(UPLOADS_DIR));
 
 app.get("/api/health", async (req, res, next) => {
   try {
@@ -46,6 +52,7 @@ app.use("/api/reviews", reviewsRouter);
 app.use("/api/favorites", favoritesRouter);
 app.use("/api/reports", reportsRouter);
 app.use("/api/dashboard", dashboardRouter);
+app.use("/api/uploads", uploadsRouter);
 
 app.use(routeTidakDitemukan);
 app.use(tanganiError);

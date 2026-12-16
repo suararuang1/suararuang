@@ -1,15 +1,30 @@
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+
 /**
- * Helper sederhana untuk memanggil endpoint REST API SuaraRuang.
- * Selama development, permintaan ke /api diteruskan oleh Vite proxy ke backend.
+ * Mengubah path aset lokal (/uploads/...) agar tetap bekerja baik saat
+ * memakai proxy (dev/Vercel rewrites) maupun lintas-domain (VITE_API_BASE_URL).
+ */
+export function resolveAssetUrl(url) {
+  if (!url) return "";
+  if (url.startsWith("/uploads/") && API_BASE) {
+    return `${API_BASE}${url}`;
+  }
+  return url;
+}
+
+/**
+ * Helper untuk memanggil endpoint REST API SuaraRuang.
  */
 export async function apiFetch(path, options = {}) {
-  const response = await fetch(`/api${path}`, {
+  const isFormData = options.body instanceof FormData;
+  const headers = isFormData
+    ? { ...options.headers }
+    : { "Content-Type": "application/json", ...options.headers };
+
+  const response = await fetch(`${API_BASE}/api${path}`, {
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers
-    },
-    ...options
+    ...options,
+    headers
   });
 
   const payload = await response.json().catch(() => null);

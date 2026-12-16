@@ -162,18 +162,25 @@ onMounted(loadMetadata);
 </script>
 
 <template>
-  <section class="explore-page container">
-    <!-- Top Header & Search Toolbar -->
-    <div class="explore-head">
-      <div>
-        <span class="kicker">Sistem Pencarian &amp; Filter</span>
-        <h1>Jelajahi Ruang</h1>
-      </div>
+  <div>
+    <!-- Editorial Banner Header -->
+    <section class="explore-banner">
+      <div class="container explore-head">
+        <div class="head-copy">
+          <span class="banner-kicker">Sistem Pencarian &amp; Filter</span>
+          <h1>Jelajahi Ruang</h1>
+          <p class="banner-sub">
+            Saring tempat berdasarkan kategori, wilayah, fasilitas wajib, kisaran harga, hingga tingkat ketenangan komunitas.
+          </p>
+        </div>
 
-      <RouterLink to="/submit">
-        <BaseButton variant="accent">Ajukan Tempat Baru</BaseButton>
-      </RouterLink>
-    </div>
+        <RouterLink to="/submit">
+          <BaseButton variant="accent">Ajukan Tempat Baru</BaseButton>
+        </RouterLink>
+      </div>
+    </section>
+
+    <section class="explore-page container">
 
     <div class="toolbar">
       <form class="search-form" @submit.prevent="applyFilters">
@@ -337,12 +344,28 @@ onMounted(loadMetadata);
         </div>
       </div>
     </div>
-  </section>
+    </section>
+  </div>
 </template>
 
 <style scoped>
+.explore-banner {
+  padding: 48px 0;
+  border-bottom: 1px solid var(--color-border);
+  background-image:
+    linear-gradient(
+      100deg,
+      rgba(16, 36, 32, 0.86) 0%,
+      rgba(22, 48, 43, 0.68) 60%,
+      rgba(22, 48, 43, 0.45) 100%
+    ),
+    url("/images/explore-banner.jpg");
+  background-size: cover;
+  background-position: center;
+}
+
 .explore-page {
-  padding: 40px 24px 64px;
+  padding: 28px 24px 64px;
 }
 
 .explore-head {
@@ -351,12 +374,31 @@ onMounted(loadMetadata);
   justify-content: space-between;
   gap: 20px;
   flex-wrap: wrap;
-  margin-bottom: 24px;
+}
+
+.head-copy {
+  max-width: 600px;
+}
+
+.banner-kicker {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #e8b49e;
 }
 
 h1 {
-  margin: 8px 0 0;
-  font-size: 34px;
+  margin: 8px 0 8px;
+  font-size: clamp(28px, 3.6vw, 40px);
+  color: #f6f4ef;
+}
+
+.banner-sub {
+  margin: 0;
+  font-size: 15px;
+  color: rgba(246, 244, 239, 0.88);
 }
 
 .toolbar {
@@ -544,8 +586,12 @@ h1 {
 }
 
 @media (max-width: 640px) {
+  .explore-banner {
+    padding: 32px 0;
+  }
+
   .explore-page {
-    padding: 28px 16px 44px;
+    padding: 20px 16px 44px;
   }
 
   .places-grid {

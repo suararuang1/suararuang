@@ -32,10 +32,13 @@ export function verifyAuthToken(token) {
 }
 
 export function getCookieOptions() {
+  const isProd = process.env.NODE_ENV === "production";
+  const hasCrossOrigin = Boolean(process.env.CORS_ORIGIN?.trim());
+
   return {
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    sameSite: isProd && hasCrossOrigin ? "none" : "lax",
+    secure: isProd,
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: "/"
   };

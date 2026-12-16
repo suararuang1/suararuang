@@ -257,8 +257,19 @@ onMounted(async () => {
 
 <style scoped>
 .hero-section {
-  padding: 56px 0 64px;
+  position: relative;
+  padding: 68px 0 72px;
   border-bottom: 1px solid var(--color-border);
+  background-image:
+    linear-gradient(
+      105deg,
+      rgba(16, 36, 32, 0.84) 0%,
+      rgba(22, 48, 43, 0.68) 55%,
+      rgba(22, 48, 43, 0.46) 100%
+    ),
+    url("/images/hero-sanctuary.jpg");
+  background-size: cover;
+  background-position: center;
 }
 
 .hero-grid {
@@ -278,15 +289,16 @@ h1 {
   font-size: clamp(28px, 4.4vw, 54px);
   line-height: 1.12;
   font-weight: 600;
-  color: var(--color-text);
+  color: #f6f4ef;
   overflow-wrap: break-word;
+  text-shadow: 0 2px 16px rgba(10, 22, 19, 0.25);
 }
 
 .hero-lead {
   margin: 0 0 28px;
   max-width: 540px;
   font-size: 16.5px;
-  color: var(--color-text-muted);
+  color: rgba(246, 244, 239, 0.88);
 }
 
 .capsule-search {
@@ -295,9 +307,9 @@ h1 {
   gap: 10px;
   padding: 7px 7px 7px 18px;
   background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 12px 30px rgba(10, 22, 19, 0.22);
   max-width: 540px;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -337,16 +349,17 @@ h1 {
 
 .quick-label {
   font-size: 12.5px;
-  color: var(--color-text-subtle);
+  color: rgba(246, 244, 239, 0.78);
   margin-right: 4px;
 }
 
 .tag-chip {
   padding: 5px 12px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-paper);
-  color: var(--color-text-muted);
+  border: 1px solid rgba(246, 244, 239, 0.34);
+  background: rgba(246, 244, 239, 0.14);
+  backdrop-filter: blur(6px);
+  color: #f6f4ef;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -354,9 +367,9 @@ h1 {
 }
 
 .tag-chip:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-  background: var(--color-surface);
+  border-color: #ffffff;
+  color: #16302b;
+  background: #f6f4ef;
 }
 
 /* Interactive Spectrum Card */
@@ -699,8 +712,8 @@ h1 {
   }
 
   .level-btn {
-    height: 86px;
-    padding: 8px 4px;
+    height: 102px;
+    padding: 12px 4px 10px;
   }
 
   .directory-section,

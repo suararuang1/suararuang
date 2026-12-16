@@ -1,8 +1,8 @@
 import express from "express";
+import cookieParser from "cookie-parser";
 import db from "./config/db.js";
-import tempatRouter from "./routes/tempat.js";
-import laporanRouter from "./routes/laporan.js";
-import artikelRouter from "./routes/artikel.js";
+import authRouter from "./routes/auth.js";
+import usersRouter from "./routes/users.js";
 import { catatRequest } from "./middleware/catat-request.js";
 import { routeTidakDitemukan } from "./middleware/not-found.js";
 import { tanganiError } from "./middleware/error-handler.js";
@@ -11,6 +11,7 @@ const app = express();
 
 app.disable("x-powered-by");
 app.use(catatRequest);
+app.use(cookieParser());
 app.use(express.json({ limit: "20kb" }));
 
 app.get("/api/health", async (req, res, next) => {
@@ -25,9 +26,8 @@ app.get("/api/health", async (req, res, next) => {
   }
 });
 
-app.use("/api/tempat", tempatRouter);
-app.use("/api/laporan", laporanRouter);
-app.use("/api/artikel", artikelRouter);
+app.use("/api/auth", authRouter);
+app.use("/api/users", usersRouter);
 
 app.use(routeTidakDitemukan);
 app.use(tanganiError);

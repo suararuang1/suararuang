@@ -67,3 +67,4 @@ Frontend berjalan di `http://localhost:5173` dan meneruskan request `/api/*` ke 
 | GET | `/api/auth/me` | Login | Mengambil data pengguna yang sedang login |
 | PATCH | `/api/users/me` | Login | Memperbarui nama, avatar, atau password |
 | GET | `/api/users` | Admin | Mengambil daftar semua pengguna (RBAC) |
+| GET | `/api/places` | Publik | Mengambil daftar tempat publik & agregasi rating komunitas |

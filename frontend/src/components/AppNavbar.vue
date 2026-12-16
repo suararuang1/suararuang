@@ -404,7 +404,10 @@ onBeforeUnmount(() => {
 @media (max-width: 820px) {
   .masthead {
     min-height: 64px;
-    gap: 12px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    row-gap: 10px;
+    column-gap: 12px;
   }
 
   .menu-toggle {
@@ -421,10 +424,12 @@ onBeforeUnmount(() => {
 
   .nav-collapse {
     display: none;
+    flex: 1 0 100%;
     width: 100%;
     flex-direction: column;
     align-items: stretch;
-    padding: 14px 0 18px;
+    gap: 14px;
+    padding: 14px 0 8px;
     border-top: 1px solid var(--color-border);
   }
 
@@ -444,6 +449,14 @@ onBeforeUnmount(() => {
     align-items: stretch;
     padding-top: 12px;
     border-top: 1px solid var(--color-border);
+  }
+
+  .user-chip {
+    justify-content: space-between;
+  }
+
+  .nav-actions :deep(.btn) {
+    width: 100%;
   }
 }
 </style>

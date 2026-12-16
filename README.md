@@ -93,46 +93,46 @@ npm run build
 
 ---
 
-## Panduan Deployment (Neon + Railway + Vercel)
+## Panduan Deployment (Neon + Vercel Backend + Vercel Frontend)
 
 ### 1. Database di Neon
-1. Buat proyek baru di [Neon](https://neon.tech) dan salin connection string **`DATABASE_URL`** (contoh: `postgresql://user:pass@ep-xxx.aws.neon.tech/neondb?sslmode=require`).
-2. Jalankan migrasi dan seed ke database Neon dari komputer Anda (atau melalui CLI):
-   ```bash
+1. Buat proyek baru di [Neon](https://neon.tech) dan salin connection string **`DATABASE_URL`**.
+2. Jalankan migrasi dan seed ke database Neon dari PowerShell lokal:
+   ```powershell
    cd backend
-   DATABASE_URL="postgresql://..." npm run migrate
-   DATABASE_URL="postgresql://..." npm run seed
+   $env:DATABASE_URL="postgresql://..."
+   npm run migrate
+   npm run seed
+   Remove-Item Env:DATABASE_URL
    ```
 
-### 2. Backend di Railway
-1. Buat project baru di [Railway](https://railway.app) dari repository GitHub Anda, lalu atur **Root Directory** ke `backend`.
-2. Atur **Start Command** ke `npm start`.
-3. Tambahkan **Railway Volume** (mis. mount path `/data/uploads`) agar foto yang diunggah pengguna ke disk tidak terhapus saat redeploy.
-4. Isi Environment Variables di Railway:
+### 2. Backend di Vercel (Serverless Express)
+1. Impor repository di [Vercel](https://vercel.com), lalu atur **Root Directory** ke `backend` (Framework Preset: `Other`).
+2. Entrypoint `backend/api/index.js` dan rewrite `backend/vercel.json` sudah siap otomatis, serta foto unggahan tersimpan aman di PostgreSQL (`uploaded_files`).
+3. Isi **Environment Variables** pada project backend Vercel:
    - `NODE_ENV=production`
    - `DATABASE_URL=<connection-string-neon>`
    - `JWT_SECRET=<random-secret-minimal-32-karakter>`
    - `JWT_EXPIRES_IN=7d`
-   - `UPLOAD_DIR=/data/uploads`
-   - `CORS_ORIGIN=https://<domain-vercel-anda>.vercel.app` *(wajib jika memanggil API lintas-domain tanpa Vercel Rewrites)*
+   - `CORS_ORIGIN=https://<domain-frontend-vercel>.vercel.app` *(hanya jika memakai `VITE_API_BASE_URL` tanpa Vercel Rewrites)*
 
 ### 3. Frontend di Vercel
-1. Buat project baru di [Vercel](https://vercel.com), atur **Root Directory** ke `frontend` (Framework Preset: `Vite`, Build Command: `npm run build`, Output Directory: `dist`).
-2. Pilih salah satu metode koneksi ke backend Railway:
+1. Buat project Vercel kedua dari repository yang sama, atur **Root Directory** ke `frontend` (Framework Preset: `Vite`, Build Command: `npm run build`, Output Directory: `dist`).
+2. Pilih salah satu metode koneksi ke backend Vercel Anda:
    - **Opsi A (Direkomendasikan — Cookie First-Party via Vercel Rewrites)**:
      Tambahkan rewrite untuk `/api/:path*` dan `/uploads/:path*` di [frontend/vercel.json](frontend/vercel.json) sebelum rule SPA fallback:
      ```json
      {
        "rewrites": [
-         { "source": "/api/:path*", "destination": "https://<url-railway-anda>.up.railway.app/api/:path*" },
-         { "source": "/uploads/:path*", "destination": "https://<url-railway-anda>.up.railway.app/uploads/:path*" },
+         { "source": "/api/:path*", "destination": "https://<url-backend-vercel>.vercel.app/api/:path*" },
+         { "source": "/uploads/:path*", "destination": "https://<url-backend-vercel>.vercel.app/uploads/:path*" },
          { "source": "/(.*)", "destination": "/index.html" }
        ]
      }
      ```
-     Dengan cara ini `VITE_API_BASE_URL` cukup dikosongkan.
+     Dengan cara ini `VITE_API_BASE_URL` cukup dikosongkan dan `CORS_ORIGIN` di backend tidak perlu diisi.
    - **Opsi B (Lintas-Domain langsung via CORS)**:
-     Isi Environment Variable di Vercel: `VITE_API_BASE_URL=https://<url-railway-anda>.up.railway.app` dan pastikan `CORS_ORIGIN` di Railway berisi URL Vercel Anda.
+     Isi Environment Variable di frontend Vercel: `VITE_API_BASE_URL=https://<url-backend-vercel>.vercel.app` dan pastikan `CORS_ORIGIN` di backend Vercel berisi URL frontend Vercel Anda.
 
 ---
 

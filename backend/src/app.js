@@ -12,7 +12,7 @@ import reviewsRouter from "./routes/reviews.js";
 import favoritesRouter from "./routes/favorites.js";
 import reportsRouter from "./routes/reports.js";
 import dashboardRouter from "./routes/dashboard.js";
-import uploadsRouter, { UPLOADS_DIR } from "./routes/uploads.js";
+import uploadsRouter, { serveUploadRouter } from "./routes/uploads.js";
 import { catatRequest } from "./middleware/catat-request.js";
 import { corsMiddleware, securityHeaders } from "./middleware/security.js";
 import { routeTidakDitemukan } from "./middleware/not-found.js";
@@ -27,7 +27,7 @@ app.use(corsMiddleware);
 app.use(catatRequest);
 app.use(cookieParser());
 app.use(express.json({ limit: "20kb" }));
-app.use("/uploads", express.static(UPLOADS_DIR));
+app.use("/uploads", serveUploadRouter);
 
 app.get("/api/health", async (req, res, next) => {
   try {

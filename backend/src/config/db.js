@@ -3,18 +3,21 @@ import pg from "pg";
 try {
   process.loadEnvFile?.();
 } catch {
-  // Abaikan jika file .env tidak ada (mis. environment variables diset oleh platform deploy)
+  // Abaikan jika file .env tidak ada (mis. di Vercel Serverless)
 }
 
 const { Pool } = pg;
 
 function buildPoolConfig() {
+  const maxConnections = process.env.VERCEL ? 3 : 10;
+
   if (process.env.DATABASE_URL) {
     const useSsl = process.env.DB_SSL !== "false";
     return {
       connectionString: process.env.DATABASE_URL,
       ssl: useSsl ? { rejectUnauthorized: false } : false,
-      max: 10
+      max: maxConnections,
+      idleTimeoutMillis: 10000
     };
   }
 
@@ -25,7 +28,8 @@ function buildPoolConfig() {
     password: process.env.DB_PASSWORD || "",
     database: process.env.DB_NAME || "db_suararuang",
     ssl: process.env.DB_SSL === "true" ? { rejectUnauthorized: false } : false,
-    max: 10
+    max: maxConnections,
+    idleTimeoutMillis: 10000
   };
 }
 

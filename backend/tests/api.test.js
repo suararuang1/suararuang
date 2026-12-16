@@ -1,10 +1,8 @@
 import test, { after, before, describe } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
 import app from "../src/app.js";
 import db from "../src/config/db.js";
-import { UPLOADS_DIR } from "../src/routes/uploads.js";
 
 let server;
 let baseUrl;
@@ -94,8 +92,7 @@ after(async () => {
 
   if (uploadedFilePath) {
     const filename = path.basename(uploadedFilePath);
-    const absPath = path.join(UPLOADS_DIR, filename);
-    if (fs.existsSync(absPath)) fs.unlinkSync(absPath);
+    await db.query("DELETE FROM uploaded_files WHERE filename = $1", [filename]);
   }
 
   await new Promise((resolve) => server.close(resolve));

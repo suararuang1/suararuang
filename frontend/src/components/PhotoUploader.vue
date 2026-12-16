@@ -35,18 +35,21 @@ async function handleFileSelect(event) {
   }
 
   const selected = files.slice(0, remaining);
-  const formData = new FormData();
-  for (const file of selected) {
-    formData.append("photos", file);
-  }
 
   uploading.value = true;
   try {
-    const res = await apiFetch("/uploads/photos", {
-      method: "POST",
-      body: formData
-    });
-    emit("update:modelValue", [...props.modelValue, ...(res.data?.urls || [])]);
+    const uploadedUrls = [];
+    // Unggah satu per satu agar aman terhadap batas payload 4.5 MB Vercel Serverless
+    for (const file of selected) {
+      const formData = new FormData();
+      formData.append("photos", file);
+      const res = await apiFetch("/uploads/photos", {
+        method: "POST",
+        body: formData
+      });
+      uploadedUrls.push(...(res.data?.urls || []));
+    }
+    emit("update:modelValue", [...props.modelValue, ...uploadedUrls]);
   } catch (err) {
     uploadError.value = err.message;
   } finally {

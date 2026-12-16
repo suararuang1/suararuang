@@ -3,6 +3,14 @@ import db from "../config/db.js";
 import { authenticate } from "../middleware/auth.js";
 
 const router = Router();
+const VALID_PRICES = new Set(["free", "budget", "moderate", "expensive"]);
+const NOISE_MAX_THRESHOLDS = {
+  1: 1.49,
+  2: 2.5,
+  3: 3.5,
+  4: 4.5,
+  5: 5.0
+};
 
 function isValidHttpUrl(str) {
   if (typeof str !== "string" || !str.trim()) return false;
@@ -14,53 +22,164 @@ function isValidHttpUrl(str) {
   }
 }
 
-// GET /api/places — daftar tempat publik beserta agregasi rating komunitas
+// GET /api/places — pencarian, filter multi-kriteria, dan pengurutan tempat publik
 router.get("/", async (req, res, next) => {
   try {
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const category = typeof req.query.category === "string" ? req.query.category.trim().toLowerCase() : "";
+    const city = typeof req.query.city === "string" ? req.query.city.trim() : "";
+    const district = typeof req.query.district === "string" ? req.query.district.trim() : "";
+
+    const rawPrice = typeof req.query.priceRange === "string" ? req.query.priceRange : "";
+    const priceList = rawPrice
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => VALID_PRICES.has(s));
+
+    const rawFacilities = typeof req.query.facilities === "string" ? req.query.facilities : "";
+    const facilitySlugs = [
+      ...new Set(
+        rawFacilities
+          .split(",")
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
+      )
+    ];
+
+    const noiseLevel = Number(req.query.noise);
+    const maxNoiseThreshold = NOISE_MAX_THRESHOLDS[noiseLevel] ?? null;
+
+    const sort = typeof req.query.sort === "string" ? req.query.sort.trim().toLowerCase() : "relevance";
     const rawLimit = Number(req.query.limit);
     const limit = Number.isInteger(rawLimit) && rawLimit > 0 && rawLimit <= 50 ? rawLimit : 20;
+    const rawPage = Number(req.query.page);
+    const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+    const offset = (page - 1) * limit;
+
+    const whereClauses = [];
+    const params = [];
+
+    if (q) {
+      params.push(`%${q}%`);
+      const idx = params.length;
+      whereClauses.push(
+        `(p.name ILIKE $${idx} OR p.description ILIKE $${idx} OR p.address ILIKE $${idx} OR p.city ILIKE $${idx} OR p.district ILIKE $${idx})`
+      );
+    }
+
+    if (category) {
+      params.push(category);
+      whereClauses.push(`c.slug = $${params.length}`);
+    }
+
+    if (city) {
+      params.push(city);
+      whereClauses.push(`LOWER(p.city) = LOWER($${params.length})`);
+    }
+
+    if (district) {
+      params.push(district);
+      whereClauses.push(`LOWER(p.district) = LOWER($${params.length})`);
+    }
+
+    if (priceList.length > 0) {
+      params.push(priceList);
+      whereClauses.push(`p.price_range = ANY($${params.length}::price_range_enum[])`);
+    }
+
+    // Logika AND: tempat harus memiliki SEMUA fasilitas yang dipilih
+    if (facilitySlugs.length > 0) {
+      params.push(facilitySlugs);
+      const facIdx = params.length;
+      params.push(facilitySlugs.length);
+      const countIdx = params.length;
+      whereClauses.push(
+        `(
+          SELECT COUNT(DISTINCT f2.slug)
+          FROM place_facilities pf2
+          JOIN facilities f2 ON f2.id = pf2.facility_id
+          WHERE pf2.place_id = p.id AND f2.slug = ANY($${facIdx}::text[])
+        ) = $${countIdx}`
+      );
+    }
+
+    const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
+
+    let havingSql = "";
+    if (maxNoiseThreshold !== null) {
+      params.push(maxNoiseThreshold);
+      havingSql = `HAVING COUNT(nr.id) > 0 AND AVG(nr.rating) <= $${params.length}`;
+    }
+
+    // Order by mapping (whitelist aman)
+    const countParams = [...params];
+    let orderSql = "ORDER BY p.id ASC";
+    if (sort === "quietest") {
+      orderSql = "ORDER BY AVG(nr.rating) ASC NULLS LAST, COUNT(nr.id) DESC, p.id ASC";
+    } else if (sort === "popular") {
+      orderSql = "ORDER BY COUNT(nr.id) DESC, fav_count DESC, p.id ASC";
+    } else if (sort === "newest") {
+      orderSql = "ORDER BY p.created_at DESC, p.id DESC";
+    } else if (sort === "relevance" && q) {
+      params.push(`%${q}%`);
+      const qIdx = params.length;
+      orderSql = `ORDER BY CASE WHEN p.name ILIKE $${qIdx} THEN 0 ELSE 1 END, COUNT(nr.id) DESC, p.id ASC`;
+    }
+
+    const baseQuery = `
+      SELECT
+        p.id,
+        p.name,
+        p.description,
+        p.address,
+        p.city,
+        p.district,
+        p.latitude,
+        p.longitude,
+        p.operating_hours,
+        p.price_range,
+        p.owner_id,
+        p.created_at,
+        c.id AS category_id,
+        c.name AS category_name,
+        c.slug AS category_slug,
+        COALESCE(
+          (
+            SELECT json_agg(json_build_object('id', f.id, 'name', f.name, 'slug', f.slug, 'icon', f.icon) ORDER BY f.name)
+            FROM place_facilities pf
+            JOIN facilities f ON f.id = pf.facility_id
+            WHERE pf.place_id = p.id
+          ),
+          '[]'::json
+        ) AS facilities,
+        (
+          SELECT pp.photo_url
+          FROM place_photos pp
+          WHERE pp.place_id = p.id
+          ORDER BY pp.is_primary DESC, pp.id ASC
+          LIMIT 1
+        ) AS primary_photo,
+        (SELECT COUNT(fv.id)::int FROM favorites fv WHERE fv.place_id = p.id) AS fav_count,
+        ROUND(AVG(nr.rating)::numeric, 2) AS avg_noise_rating,
+        COUNT(nr.id)::int AS rating_count
+      FROM places p
+      JOIN place_categories c ON c.id = p.category_id
+      LEFT JOIN noise_ratings nr ON nr.place_id = p.id
+      ${whereSql}
+      GROUP BY p.id, c.id, c.name, c.slug
+      ${havingSql}
+    `;
+
+    const countRes = await db.query(`SELECT COUNT(*)::int AS total FROM (${baseQuery}) sub`, countParams);
+    const total = countRes.rows[0].total;
+
+    const paginatedParams = [...params, limit, offset];
+    const limitIdx = paginatedParams.length - 1;
+    const offsetIdx = paginatedParams.length;
 
     const { rows } = await db.query(
-      `SELECT
-         p.id,
-         p.name,
-         p.description,
-         p.address,
-         p.city,
-         p.district,
-         p.latitude,
-         p.longitude,
-         p.operating_hours,
-         p.price_range,
-         p.owner_id,
-         c.id AS category_id,
-         c.name AS category_name,
-         c.slug AS category_slug,
-         COALESCE(
-           (
-             SELECT json_agg(json_build_object('id', f.id, 'name', f.name, 'slug', f.slug, 'icon', f.icon) ORDER BY f.name)
-             FROM place_facilities pf
-             JOIN facilities f ON f.id = pf.facility_id
-             WHERE pf.place_id = p.id
-           ),
-           '[]'::json
-         ) AS facilities,
-         (
-           SELECT pp.photo_url
-           FROM place_photos pp
-           WHERE pp.place_id = p.id
-           ORDER BY pp.is_primary DESC, pp.id ASC
-           LIMIT 1
-         ) AS primary_photo,
-         ROUND(AVG(nr.rating)::numeric, 2) AS avg_noise_rating,
-         COUNT(nr.id)::int AS rating_count
-       FROM places p
-       JOIN place_categories c ON c.id = p.category_id
-       LEFT JOIN noise_ratings nr ON nr.place_id = p.id
-       GROUP BY p.id, c.id, c.name, c.slug
-       ORDER BY p.id ASC
-       LIMIT $1`,
-      [limit]
+      `${baseQuery} ${orderSql} LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+      paginatedParams
     );
 
     const data = rows.map((r) => ({
@@ -78,14 +197,22 @@ router.get("/", async (req, res, next) => {
       category: { id: r.category_id, name: r.category_name, slug: r.category_slug },
       facilities: r.facilities,
       primaryPhoto: r.primary_photo || "",
+      favoriteCount: r.fav_count,
       avgNoiseRating: r.avg_noise_rating !== null ? Number(r.avg_noise_rating) : null,
-      ratingCount: r.rating_count
+      ratingCount: r.rating_count,
+      createdAt: r.created_at
     }));
 
     return res.status(200).json({
       success: true,
       data,
-      meta: { jumlah: data.length }
+      meta: {
+        jumlah: data.length,
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit))
+      }
     });
   } catch (err) {
     next(err);
@@ -221,7 +348,6 @@ router.get("/:id", async (req, res, next) => {
 });
 
 // PATCH /api/places/:id — pembaruan informasi tempat oleh Place Owner terverifikasi atau Admin
-// Pemilik TIDAK bisa mengubah rating kebisingan komunitas.
 router.patch("/:id", authenticate, async (req, res, next) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {

@@ -69,7 +69,8 @@ Frontend berjalan di `http://localhost:5173` dan meneruskan request `/api/*` ke 
 | GET | `/api/users` | Admin | Mengambil daftar semua pengguna (RBAC) |
 | GET | `/api/categories` | Publik | Daftar kategori tempat |
 | GET | `/api/facilities` | Publik | Daftar fasilitas master |
-| GET | `/api/places` | Publik | Daftar tempat terverifikasi & agregasi rating komunitas |
+| GET | `/api/locations` | Publik | Daftar kota & wilayah unik |
+| GET | `/api/places` | Publik | Pencarian, filter multi-kriteria (`q`, `category`, `city`, `district`, `noise`, `priceRange`, `facilities`), & sorting |
 | GET | `/api/places/:id` | Publik | Detail lengkap tempat, peta, fasilitas, & statistik 1–5 |
 | PATCH | `/api/places/:id` | Owner / Admin | Pembaruan info tempat oleh pemilik terverifikasi |
 | POST | `/api/place-submissions/check-duplicate` | Login | Pemeriksaan duplikasi nama/alamat/koordinat |

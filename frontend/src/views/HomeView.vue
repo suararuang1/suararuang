@@ -13,7 +13,7 @@ const places = ref([]);
 const loadingPlaces = ref(true);
 const loadError = ref("");
 
-const QUICK_ACTIVITIES = ["Fokus Kerja", "Membaca", "Belajar", "Diskusi Tim"];
+const QUICK_ACTIVITIES = ["Belajar", "Kerja", "Membaca", "Diskusi"];
 
 const SPECTRUM = [
   {

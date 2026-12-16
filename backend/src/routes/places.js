@@ -1,6 +1,6 @@
 import { Router } from "express";
 import db from "../config/db.js";
-import { authenticate } from "../middleware/auth.js";
+import { authenticate, optionalAuthenticate } from "../middleware/auth.js";
 
 const router = Router();
 const VALID_PRICES = new Set(["free", "budget", "moderate", "expensive"]);
@@ -220,7 +220,7 @@ router.get("/", async (req, res, next) => {
 });
 
 // GET /api/places/:id — detail lengkap tempat, foto, fasilitas, statistik kebisingan 1-5, & pemilik terverifikasi
-router.get("/:id", async (req, res, next) => {
+router.get("/:id", optionalAuthenticate, async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
@@ -254,52 +254,102 @@ router.get("/:id", async (req, res, next) => {
 
     const p = placeRows[0];
 
-    const [facilitiesRes, photosRes, statsRes, distRes, reviewsRes] = await Promise.all([
-      db.query(
-        `SELECT f.id, f.name, f.slug, f.icon
-         FROM place_facilities pf
-         JOIN facilities f ON f.id = pf.facility_id
-         WHERE pf.place_id = $1
-         ORDER BY f.name ASC`,
-        [id]
-      ),
-      db.query(
-        `SELECT id, photo_url, caption, is_primary, created_at
-         FROM place_photos
-         WHERE place_id = $1
-         ORDER BY is_primary DESC, id ASC`,
-        [id]
-      ),
-      db.query(
-        `SELECT
-           ROUND(AVG(rating)::numeric, 2) AS avg_rating,
-           COUNT(id)::int AS rating_count
-         FROM noise_ratings
-         WHERE place_id = $1`,
-        [id]
-      ),
-      db.query(
-        `SELECT rating, COUNT(id)::int AS count
-         FROM noise_ratings
-         WHERE place_id = $1
-         GROUP BY rating`,
-        [id]
-      ),
-      db.query(
-        `SELECT r.id, r.comment, r.owner_reply, r.owner_replied_at, r.created_at, u.id AS user_id, u.name AS user_name
-         FROM reviews r
-         JOIN users u ON u.id = r.user_id
-         WHERE r.place_id = $1 AND r.is_hidden = FALSE
-         ORDER BY r.created_at DESC
-         LIMIT 20`,
-        [id]
-      )
-    ]);
+    const [facilitiesRes, photosRes, statsRes, distRes, visitTimeRes, ratingsRes, reviewsRes, favRes] =
+      await Promise.all([
+        db.query(
+          `SELECT f.id, f.name, f.slug, f.icon
+           FROM place_facilities pf
+           JOIN facilities f ON f.id = pf.facility_id
+           WHERE pf.place_id = $1
+           ORDER BY f.name ASC`,
+          [id]
+        ),
+        db.query(
+          `SELECT id, photo_url, caption, is_primary, created_at
+           FROM place_photos
+           WHERE place_id = $1
+           ORDER BY is_primary DESC, id ASC`,
+          [id]
+        ),
+        db.query(
+          `SELECT
+             ROUND(AVG(rating)::numeric, 2) AS avg_rating,
+             COUNT(id)::int AS rating_count
+           FROM noise_ratings
+           WHERE place_id = $1`,
+          [id]
+        ),
+        db.query(
+          `SELECT rating, COUNT(id)::int AS count
+           FROM noise_ratings
+           WHERE place_id = $1
+           GROUP BY rating`,
+          [id]
+        ),
+        db.query(
+          `SELECT
+             CASE
+               WHEN EXTRACT(HOUR FROM visit_time) BETWEEN 6 AND 11 THEN 'pagi'
+               WHEN EXTRACT(HOUR FROM visit_time) BETWEEN 12 AND 16 THEN 'siang'
+               WHEN EXTRACT(HOUR FROM visit_time) BETWEEN 17 AND 23 THEN 'sore_malam'
+               ELSE 'dini_hari'
+             END AS slot,
+             ROUND(AVG(rating)::numeric, 2) AS avg_rating,
+             COUNT(id)::int AS count
+           FROM noise_ratings
+           WHERE place_id = $1
+           GROUP BY slot`,
+          [id]
+        ),
+        db.query(
+          `SELECT nr.id, nr.rating, nr.visit_date, nr.visit_time, nr.activity, nr.comment, nr.created_at, u.name AS user_name
+           FROM noise_ratings nr
+           JOIN users u ON u.id = nr.user_id
+           WHERE nr.place_id = $1
+           ORDER BY nr.created_at DESC
+           LIMIT 15`,
+          [id]
+        ),
+        db.query(
+          `SELECT r.id, r.comment, r.owner_reply, r.owner_replied_at, r.created_at, u.id AS user_id, u.name AS user_name
+           FROM reviews r
+           JOIN users u ON u.id = r.user_id
+           WHERE r.place_id = $1 AND r.is_hidden = FALSE
+           ORDER BY r.created_at DESC
+           LIMIT 30`,
+          [id]
+        ),
+        req.user
+          ? db.query("SELECT 1 FROM favorites WHERE user_id = $1 AND place_id = $2", [req.user.id, id])
+          : Promise.resolve({ rowCount: 0 })
+      ]);
 
     const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
     for (const row of distRes.rows) {
       distribution[row.rating] = row.count;
     }
+
+    const SLOT_DEFS = [
+      { key: "pagi", label: "Pagi", range: "06:00 – 11:59" },
+      { key: "siang", label: "Siang", range: "12:00 – 16:59" },
+      { key: "sore_malam", label: "Sore & Malam", range: "17:00 – 23:59" }
+    ];
+    const slotMap = Object.fromEntries(visitTimeRes.rows.map((r) => [r.slot, r]));
+    const MIN_SLOT_RATINGS = 2;
+
+    const visitTimeBreakdown = SLOT_DEFS.map((def) => {
+      const found = slotMap[def.key];
+      const count = found ? found.count : 0;
+      const sufficient = count >= MIN_SLOT_RATINGS;
+      return {
+        slot: def.key,
+        label: def.label,
+        range: def.range,
+        count,
+        sufficient,
+        avgRating: sufficient ? Number(found.avg_rating) : null
+      };
+    });
 
     const stats = statsRes.rows[0];
 
@@ -326,9 +376,21 @@ router.get("/:id", async (req, res, next) => {
           createdAt: ph.created_at
         })),
         owner: p.owner_user_id ? { id: p.owner_user_id, name: p.owner_name } : null,
+        isFavorited: favRes.rowCount > 0,
         avgNoiseRating: stats.avg_rating !== null ? Number(stats.avg_rating) : null,
         ratingCount: stats.rating_count,
         ratingDistribution: distribution,
+        visitTimeBreakdown,
+        noiseRatings: ratingsRes.rows.map((nr) => ({
+          id: nr.id,
+          userName: nr.user_name,
+          rating: nr.rating,
+          visitDate: nr.visit_date instanceof Date ? nr.visit_date.toISOString().slice(0, 10) : String(nr.visit_date).slice(0, 10),
+          visitTime: String(nr.visit_time).slice(0, 5),
+          activity: nr.activity,
+          comment: nr.comment,
+          createdAt: nr.created_at
+        })),
         reviews: reviewsRes.rows.map((rv) => ({
           id: rv.id,
           userId: rv.user_id,

@@ -21,6 +21,7 @@ import { RouterLink } from "vue-router";
           <RouterLink to="/">Beranda</RouterLink>
           <RouterLink to="/explore">Jelajahi Ruang</RouterLink>
           <RouterLink to="/submit">Ajukan Tempat</RouterLink>
+          <RouterLink to="/favorites">Favorit Saya</RouterLink>
         </div>
 
         <div class="col">

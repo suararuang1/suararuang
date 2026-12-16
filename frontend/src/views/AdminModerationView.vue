@@ -8,7 +8,9 @@ import EmptyState from "../components/EmptyState.vue";
 const activeTab = ref("submissions");
 const submissions = ref([]);
 const claims = ref([]);
+const reports = ref([]);
 const reviewNotes = ref({});
+const hideReviewFlags = ref({});
 const loading = ref(true);
 const actionMessage = ref("");
 const errorMessage = ref("");
@@ -17,12 +19,14 @@ async function loadModerationQueue() {
   loading.value = true;
   errorMessage.value = "";
   try {
-    const [subRes, claimRes] = await Promise.all([
+    const [subRes, claimRes, repRes] = await Promise.all([
       apiFetch("/place-submissions"),
-      apiFetch("/place-claims")
+      apiFetch("/place-claims"),
+      apiFetch("/reports")
     ]);
     submissions.value = subRes.data || [];
     claims.value = claimRes.data || [];
+    reports.value = repRes.data || [];
   } catch (err) {
     errorMessage.value = err.message;
   } finally {
@@ -66,6 +70,25 @@ async function reviewClaim(id, status) {
   }
 }
 
+async function resolveReport(id, status) {
+  actionMessage.value = "";
+  errorMessage.value = "";
+  try {
+    await apiFetch(`/reports/${id}/resolve`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        status,
+        resolutionNote: reviewNotes.value[`rep-${id}`] || "",
+        hideReview: Boolean(hideReviewFlags.value[id])
+      })
+    });
+    actionMessage.value = `Laporan #${id} telah diproses (${status}).`;
+    await loadModerationQueue();
+  } catch (err) {
+    errorMessage.value = err.message;
+  }
+}
+
 onMounted(loadModerationQueue);
 </script>
 
@@ -73,8 +96,8 @@ onMounted(loadModerationQueue);
   <section class="admin-page container">
     <div class="page-head">
       <span class="kicker">Kurator Admin</span>
-      <h1>Moderasi Pengajuan &amp; Klaim</h1>
-      <p>Verifikasi tempat baru dari komunitas dan klaim kepemilikan sebelum dipublikasikan.</p>
+      <h1>Moderasi &amp; Laporan Komunitas</h1>
+      <p>Verifikasi tempat baru, klaim kepemilikan, serta laporan konten dari pengguna.</p>
     </div>
 
     <div class="tabs">
@@ -93,6 +116,14 @@ onMounted(loadModerationQueue);
         @click="activeTab = 'claims'"
       >
         Klaim Pemilik ({{ claims.filter((c) => c.status === "pending").length }} pending)
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        :class="{ active: activeTab === 'reports' }"
+        @click="activeTab = 'reports'"
+      >
+        Laporan Konten ({{ reports.filter((r) => r.status === "pending").length }} pending)
       </button>
     </div>
 
@@ -136,7 +167,7 @@ onMounted(loadModerationQueue);
     </div>
 
     <!-- Claims Tab -->
-    <div v-else class="queue-list">
+    <div v-else-if="activeTab === 'claims'" class="queue-list">
       <EmptyState v-if="claims.length === 0" title="Belum ada pengajuan klaim kepemilikan" />
       <article v-for="claim in claims" :key="claim.id" class="queue-card">
         <div class="queue-top">
@@ -168,6 +199,45 @@ onMounted(loadModerationQueue);
           </div>
         </div>
         <p v-else-if="claim.reviewNote" class="note-done">Catatan: {{ claim.reviewNote }}</p>
+      </article>
+    </div>
+
+    <!-- Reports Tab -->
+    <div v-else class="queue-list">
+      <EmptyState v-if="reports.length === 0" title="Belum ada laporan dari komunitas" />
+      <article v-for="rep in reports" :key="rep.id" class="queue-card">
+        <div class="queue-top">
+          <div>
+            <span class="status-badge" :class="`st-${rep.status}`">{{ rep.status }}</span>
+            <h3>{{ rep.targetType === "place" ? "Laporan Tempat" : "Laporan Ulasan" }}: {{ rep.reason }}</h3>
+            <p class="meta">
+              Pelapor: {{ rep.reporterName }} · Target: "{{ rep.targetSummary }}"
+            </p>
+          </div>
+          <RouterLink v-if="rep.relatedPlaceId" :to="`/places/${rep.relatedPlaceId}`" class="place-link">
+            Lihat Tempat →
+          </RouterLink>
+        </div>
+
+        <p v-if="rep.description" class="desc">{{ rep.description }}</p>
+
+        <div v-if="rep.status === 'pending'" class="review-box">
+          <input
+            v-model="reviewNotes[`rep-${rep.id}`]"
+            type="text"
+            class="form-input"
+            placeholder="Catatan penyelesaian laporan..."
+          />
+          <label v-if="rep.targetType === 'review'" class="hide-check">
+            <input v-model="hideReviewFlags[rep.id]" type="checkbox" />
+            <span>Sembunyikan ulasan</span>
+          </label>
+          <div class="review-actions">
+            <BaseButton variant="primary" @click="resolveReport(rep.id, 'resolved')">Selesaikan</BaseButton>
+            <BaseButton variant="secondary" @click="resolveReport(rep.id, 'dismissed')">Abaikan</BaseButton>
+          </div>
+        </div>
+        <p v-else-if="rep.resolutionNote" class="note-done">Catatan: {{ rep.resolutionNote }}</p>
       </article>
     </div>
   </section>
@@ -263,6 +333,7 @@ h1 {
   padding-top: 16px;
   border-top: 1px solid var(--color-border);
   display: flex;
+  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
 }
@@ -270,6 +341,14 @@ h1 {
 .review-box .form-input {
   flex: 1;
   min-width: 220px;
+}
+
+.hide-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .review-actions {
@@ -287,8 +366,10 @@ h1 {
 }
 
 .st-pending { background: #fef7e0; color: #8a5a10; }
-.st-approved { background: #e5f1eb; color: #15593c; }
-.st-rejected { background: #f9e6e5; color: #9e2823; }
+.st-approved,
+.st-resolved { background: #e5f1eb; color: #15593c; }
+.st-rejected,
+.st-dismissed { background: #f9e6e5; color: #9e2823; }
 
 .note-done {
   margin: 12px 0 0;

@@ -82,3 +82,11 @@ Frontend berjalan di `http://localhost:5173` dan meneruskan request `/api/*` ke 
 | GET | `/api/place-claims/mine` | Login | Riwayat klaim milik pengguna |
 | GET | `/api/place-claims` | Admin | Daftar klaim kepemilikan untuk moderasi |
 | PATCH | `/api/place-claims/:id/review` | Admin | Verifikasi klaim kepemilikan (SQL Transaction) |
+| POST | `/api/noise-ratings` | Login | Mengirim penilaian kebisingan komunitas (1–5) |
+| GET | `/api/noise-ratings/mine` | Login | Riwayat penilaian kebisingan pengguna |
+| POST | `/api/reviews` | Login | Menulis ulasan tempat |
+| PATCH | `/api/reviews/:id/reply` | Place Owner | Tanggapan resmi pemilik tempat atas ulasan |
+| PATCH | `/api/reviews/:id/moderate` | Admin | Menyembunyikan / menampilkan ulasan |
+| GET, POST, DELETE | `/api/favorites` | Login | Daftar, simpan, & hapus tempat favorit |
+| POST | `/api/reports` | Login | Melaporkan tempat atau ulasan bermasalah |
+| GET, PATCH | `/api/reports` | Admin | Daftar & penyelesaian laporan moderasi |

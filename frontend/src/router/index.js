@@ -4,6 +4,7 @@ import HomeView from "../views/HomeView.vue";
 import ExploreView from "../views/ExploreView.vue";
 import PlaceDetailView from "../views/PlaceDetailView.vue";
 import SubmitPlaceView from "../views/SubmitPlaceView.vue";
+import FavoritesView from "../views/FavoritesView.vue";
 import AdminModerationView from "../views/AdminModerationView.vue";
 import LoginView from "../views/LoginView.vue";
 import RegisterView from "../views/RegisterView.vue";
@@ -19,6 +20,12 @@ const router = createRouter({
       path: "/submit",
       name: "submit",
       component: SubmitPlaceView,
+      meta: { requiresAuth: true }
+    },
+    {
+      path: "/favorites",
+      name: "favorites",
+      component: FavoritesView,
       meta: { requiresAuth: true }
     },
     {

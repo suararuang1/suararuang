@@ -44,6 +44,36 @@ export async function authenticate(req, res, next) {
 }
 
 /**
+ * Mengisi req.user jika cookie JWT valid, atau membiarkan req.user = null untuk tamu.
+ */
+export async function optionalAuthenticate(req, res, next) {
+  try {
+    const token = req.cookies?.[COOKIE_NAME];
+    if (!token) {
+      req.user = null;
+      return next();
+    }
+
+    let payload;
+    try {
+      payload = verifyAuthToken(token);
+    } catch {
+      req.user = null;
+      return next();
+    }
+
+    const { rows } = await db.query(
+      "SELECT id, name, email, role, avatar_url, created_at, updated_at FROM users WHERE id = $1",
+      [payload.sub]
+    );
+    req.user = rows.length > 0 ? sanitizeUser(rows[0]) : null;
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
  * Role-Based Access Control (RBAC) di sisi backend.
  */
 export function authorize(...allowedRoles) {

@@ -225,10 +225,10 @@ onMounted(async () => {
     <section class="directory-section container">
       <div class="section-header">
         <div>
-          <span class="kicker">Edisi Direktori Awal</span>
-          <h2>Ruang Terdaftar di Database</h2>
+          <span class="kicker">Pilihan Komunitas</span>
+          <h2>Ruang Pilihan untuk Aktivitasmu</h2>
           <p>
-            Menampilkan data asli dari PostgreSQL. Indikator kebisingan akan menyala otomatis begitu komunitas mengirimkan penilaian kunjungan.
+            Jelajahi kafe, ruang baca, dan coworking space dengan informasi suasana serta tingkat kebisingan dari pengalaman pengunjung nyata.
           </p>
         </div>
         <RouterLink to="/explore">

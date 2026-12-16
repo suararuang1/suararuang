@@ -31,6 +31,14 @@ import { RouterLink } from "vue-router";
           <RouterLink to="/register">Daftar Kontributor</RouterLink>
           <RouterLink to="/profile">Profil Saya</RouterLink>
         </div>
+
+        <div class="col">
+          <h4>Tim Pengembang</h4>
+          <span>Fazila Nur Hasyidah</span>
+          <span>Rahmad Safri</span>
+          <span>Hayatul Rahmi</span>
+          <span>Syaifullah Hidayat</span>
+        </div>
       </div>
     </div>
 

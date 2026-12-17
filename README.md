@@ -150,6 +150,7 @@ npm run build
 | GET, PATCH, DELETE | `/api/places`, `/api/places/:id` | Publik / Owner / Admin | Pencarian, filter AND, detail, kelola info, & hapus tempat |
 | POST, GET, PATCH | `/api/place-submissions` | Login / Admin | Pengajuan tempat baru, deteksi duplikasi, & verifikasi |
 | POST, GET, PATCH | `/api/place-claims` | Login / Admin | Klaim kepemilikan & verifikasi admin |
+| GET, POST, PATCH | `/api/promotions` | Publik / Owner / Admin | Paket promosi berbayar, pengajuan, verifikasi admin, & penghentian awal |
 | POST, GET | `/api/noise-ratings` | Login | Penilaian kebisingan komunitas (1–5) & riwayat |
 | GET, POST, PATCH | `/api/reviews` | Login / Owner / Admin | Ulasan, tanggapan pemilik, & moderasi admin |
 | GET, POST, DELETE | `/api/favorites` | Login | Daftar, simpan, & hapus tempat favorit |

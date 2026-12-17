@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
-import { apiFetch } from "../services/api.js";
+import { apiFetch, resolveAssetUrl } from "../services/api.js";
 import { useAuthStore } from "../stores/auth.js";
 import BaseButton from "../components/BaseButton.vue";
 import EmptyState from "../components/EmptyState.vue";
@@ -12,6 +12,7 @@ const activeTab = ref("overview");
 const adminData = ref(null);
 const submissions = ref([]);
 const claims = ref([]);
+const promotions = ref([]);
 const reports = ref([]);
 const reviews = ref([]);
 const categories = ref([]);
@@ -28,15 +29,35 @@ const loading = ref(true);
 const actionMessage = ref("");
 const errorMessage = ref("");
 
+const rupiahFmt = new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  maximumFractionDigits: 0
+});
+
+function formatRupiah(amount) {
+  return rupiahFmt.format(Number(amount || 0));
+}
+
+function formatDate(dateVal) {
+  if (!dateVal) return "—";
+  return new Date(dateVal).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  });
+}
+
 async function loadAll() {
   loading.value = true;
   errorMessage.value = "";
   try {
-    const [dashRes, subRes, claimRes, repRes, revRes, catRes, facRes, userRes, placeRes] =
+    const [dashRes, subRes, claimRes, promoRes, repRes, revRes, catRes, facRes, userRes, placeRes] =
       await Promise.all([
         apiFetch("/dashboard/admin"),
         apiFetch("/place-submissions"),
         apiFetch("/place-claims"),
+        apiFetch("/promotions"),
         apiFetch("/reports"),
         apiFetch("/reviews"),
         apiFetch("/categories"),
@@ -48,6 +69,7 @@ async function loadAll() {
     adminData.value = dashRes.data;
     submissions.value = subRes.data || [];
     claims.value = claimRes.data || [];
+    promotions.value = promoRes.data || [];
     reports.value = repRes.data || [];
     reviews.value = revRes.data || [];
     categories.value = catRes.data || [];
@@ -91,6 +113,28 @@ const reviewClaim = (id, status) =>
         body: JSON.stringify({ status, reviewNote: reviewNotes.value[`claim-${id}`] || "" })
       }),
     `Klaim #${id} telah di-${status}.`
+  );
+
+const reviewPromotion = (id, status) =>
+  runAction(
+    () =>
+      apiFetch(`/promotions/${id}/review`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, reviewNote: reviewNotes.value[`promo-${id}`] || "" })
+      }),
+    `Promosi #${id} telah di-${status}.`
+  );
+
+const stopPromotion = (id) =>
+  runAction(
+    () =>
+      apiFetch(`/promotions/${id}/stop`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          reviewNote: reviewNotes.value[`promo-stop-${id}`] || "Dihentikan lebih awal oleh admin."
+        })
+      }),
+    `Promosi aktif #${id} telah dihentikan.`
   );
 
 const resolveReport = (id, status) =>
@@ -165,6 +209,9 @@ onMounted(loadAll);
       <button type="button" class="tab-btn" :class="{ active: activeTab === 'claims' }" @click="activeTab = 'claims'">
         Klaim ({{ adminData?.stats.pendingClaims ?? 0 }})
       </button>
+      <button type="button" class="tab-btn" :class="{ active: activeTab === 'promotions' }" @click="activeTab = 'promotions'">
+        Promosi ({{ adminData?.stats.pendingPromotions ?? 0 }})
+      </button>
       <button type="button" class="tab-btn" :class="{ active: activeTab === 'reports' }" @click="activeTab = 'reports'">
         Laporan ({{ adminData?.stats.pendingReports ?? 0 }})
       </button>
@@ -190,6 +237,21 @@ onMounted(loadAll);
         <div class="metric-card"><span>Tempat Publik</span><strong class="tabular">{{ adminData.stats.totalPlaces }}</strong></div>
         <div class="metric-card"><span>Noise Ratings</span><strong class="tabular">{{ adminData.stats.totalNoiseRatings }}</strong></div>
         <div class="metric-card"><span>Ulasan</span><strong class="tabular">{{ adminData.stats.totalReviews }}</strong></div>
+      </div>
+
+      <div class="business-metrics">
+        <div class="metric-card metric-accent">
+          <span>Pendapatan Promosi Disetujui</span>
+          <strong class="tabular">{{ formatRupiah(adminData.stats.totalPromotionRevenue) }}</strong>
+        </div>
+        <div class="metric-card">
+          <span>Promosi Sedang Aktif</span>
+          <strong class="tabular">{{ adminData.stats.activePromotions ?? 0 }}</strong>
+        </div>
+        <div class="metric-card">
+          <span>Promosi Menunggu Verifikasi</span>
+          <strong class="tabular">{{ adminData.stats.pendingPromotions ?? 0 }}</strong>
+        </div>
       </div>
 
       <div class="panel">
@@ -248,6 +310,84 @@ onMounted(loadAll);
           <div class="review-actions">
             <BaseButton variant="primary" @click="reviewClaim(claim.id, 'approved')">Setujui Klaim</BaseButton>
             <BaseButton variant="secondary" @click="reviewClaim(claim.id, 'rejected')">Tolak</BaseButton>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <!-- 3b. Promotions (Monetization & Featured Listings) -->
+    <div v-else-if="activeTab === 'promotions'" class="queue-list">
+      <EmptyState v-if="promotions.length === 0" title="Belum ada pengajuan promosi tempat" />
+      <article v-for="promo in promotions" :key="promo.id" class="queue-card">
+        <div class="queue-top">
+          <div>
+            <span
+              class="status-badge"
+              :class="{
+                'st-approved': promo.isActive,
+                'st-pending': promo.status === 'pending',
+                'st-rejected': promo.status === 'rejected' || promo.status === 'stopped'
+              }"
+            >
+              {{ promo.isActive ? "aktif tayang" : promo.status }}
+            </span>
+            <h3>{{ promo.placeName }} — {{ promo.packageName }}</h3>
+            <p class="meta">
+              Pemilik: {{ promo.ownerName }} ({{ promo.ownerEmail }}) · Nominal:
+              <strong class="tabular">{{ formatRupiah(promo.priceIdr) }}</strong>
+            </p>
+          </div>
+          <RouterLink :to="`/places/${promo.placeId}`" class="place-link">Lihat Tempat →</RouterLink>
+        </div>
+
+        <p v-if="promo.promoText" class="desc"><strong>Pita Promo:</strong> “{{ promo.promoText }}”</p>
+        <p v-if="promo.paymentNote" class="desc"><strong>Catatan Pembayaran:</strong> {{ promo.paymentNote }}</p>
+        <p v-if="promo.startsAt && promo.endsAt" class="meta" style="margin-top: 6px;">
+          Periode Tayang: {{ formatDate(promo.startsAt) }} s/d {{ formatDate(promo.endsAt) }}
+        </p>
+
+        <div v-if="promo.paymentProofUrl" class="proof-preview-wrap">
+          <a :href="resolveAssetUrl(promo.paymentProofUrl)" target="_blank" rel="noopener noreferrer">
+            <img :src="resolveAssetUrl(promo.paymentProofUrl)" alt="Bukti pembayaran promosi" class="proof-thumb" />
+          </a>
+          <a
+            :href="resolveAssetUrl(promo.paymentProofUrl)"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="place-link"
+          >
+            Buka Foto Bukti Pembayaran Penuh ↗
+          </a>
+        </div>
+
+        <div v-if="promo.status === 'pending'" class="review-box">
+          <input
+            v-model="reviewNotes[`promo-${promo.id}`]"
+            type="text"
+            class="form-input"
+            placeholder="Catatan verifikasi pembayaran..."
+          />
+          <div class="review-actions">
+            <BaseButton variant="primary" @click="reviewPromotion(promo.id, 'approved')">
+              Setujui &amp; Tayangkan
+            </BaseButton>
+            <BaseButton variant="secondary" @click="reviewPromotion(promo.id, 'rejected')">
+              Tolak
+            </BaseButton>
+          </div>
+        </div>
+
+        <div v-else-if="promo.isActive" class="review-box">
+          <input
+            v-model="reviewNotes[`promo-stop-${promo.id}`]"
+            type="text"
+            class="form-input"
+            placeholder="Alasan penghentian promosi (opsional)..."
+          />
+          <div class="review-actions">
+            <BaseButton variant="secondary" @click="stopPromotion(promo.id)">
+              Hentikan Promosi
+            </BaseButton>
           </div>
         </div>
       </article>
@@ -418,7 +558,39 @@ h1 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
+  margin-bottom: 16px;
+}
+
+.business-metrics {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 16px;
   margin-bottom: 24px;
+}
+
+.metric-accent {
+  border-color: rgba(200, 90, 50, 0.42);
+  background: linear-gradient(135deg, #fdf3ee 0%, #fbfaf7 100%);
+}
+
+.metric-accent strong {
+  color: var(--color-accent) !important;
+}
+
+.proof-preview-wrap {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.proof-thumb {
+  width: 112px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
 }
 
 .metric-card,
@@ -598,6 +770,7 @@ h1 {
 
 @media (max-width: 820px) {
   .metrics-grid,
+  .business-metrics,
   .grid-2 {
     grid-template-columns: 1fr;
   }

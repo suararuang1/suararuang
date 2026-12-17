@@ -359,4 +359,88 @@ describe("SuaraRuang API Integration Suite", () => {
     assert.equal(newCat.status, 201);
     testCategoryId = newCat.data.data.id;
   });
+
+  test("Place promotion monetization, top-of-list priority, & admin revenue control", async () => {
+    const pkgRes = await api("/api/promotions/packages");
+    assert.equal(pkgRes.status, 200);
+    assert.equal(pkgRes.data.data.packages.length, 3);
+
+    // Non-owner ditolak (403)
+    const deniedPromo = await api("/api/promotions", {
+      method: "POST",
+      cookie: otherCookie,
+      body: {
+        placeId: testPlaceId,
+        packageCode: "starter_7d",
+        promoText: "Promo tidak sah",
+        paymentProofUrl: uploadedFilePath
+      }
+    });
+    assert.equal(deniedPromo.status, 403);
+
+    // Pemilik terverifikasi mengajukan paket Starter 7 Hari (Rp49.000)
+    const createPromo = await api("/api/promotions", {
+      method: "POST",
+      cookie: userCookie,
+      body: {
+        placeId: testPlaceId,
+        packageCode: "starter_7d",
+        promoText: "Diskon 15% kopi pagi khusus komunitas SuaraRuang",
+        paymentProofUrl: uploadedFilePath,
+        paymentNote: "Transfer BCA Suite Tester"
+      }
+    });
+    assert.equal(createPromo.status, 201);
+    assert.equal(createPromo.data.data.status, "pending");
+    const promoId = createPromo.data.data.id;
+
+    // Cegah pengajuan ganda saat masih pending/aktif
+    const dupPromo = await api("/api/promotions", {
+      method: "POST",
+      cookie: userCookie,
+      body: {
+        placeId: testPlaceId,
+        packageCode: "growth_14d",
+        paymentProofUrl: uploadedFilePath
+      }
+    });
+    assert.equal(dupPromo.status, 409);
+
+    // Admin menyetujui promosi -> langsung aktif tayang & tampil PALING ATAS
+    const approvePromo = await api(`/api/promotions/${promoId}/review`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      body: { status: "approved", reviewNote: "Bukti transfer valid" }
+    });
+    assert.equal(approvePromo.status, 200);
+    assert.equal(approvePromo.data.data.isActive, true);
+
+    const topList = await api("/api/places");
+    assert.equal(topList.status, 200);
+    assert.equal(topList.data.data[0].id, testPlaceId, "Tempat yang dipromosikan wajib tampil paling atas");
+    assert.equal(topList.data.data[0].isPromoted, true);
+    assert.equal(topList.data.data[0].promoText, "Diskon 15% kopi pagi khusus komunitas SuaraRuang");
+
+    // Pengurutan Paling Tenang tetap objektif tanpa rusak
+    const quietList = await api("/api/places?sort=quietest");
+    assert.equal(quietList.status, 200);
+
+    // Statistik bisnis di Admin Console mencatat pendapatan Rp49.000+
+    const adminDash = await api("/api/dashboard/admin", { cookie: adminCookie });
+    assert.equal(adminDash.status, 200);
+    assert.ok(adminDash.data.data.stats.totalPromotionRevenue >= 49000);
+    assert.ok(adminDash.data.data.stats.activePromotions >= 1);
+
+    // Admin menghentikan promosi lebih awal -> status isPromoted kembali false
+    const stopRes = await api(`/api/promotions/${promoId}/stop`, {
+      method: "PATCH",
+      cookie: adminCookie,
+      body: { reviewNote: "Selesai pengujian otomatis" }
+    });
+    assert.equal(stopRes.status, 200);
+
+    const afterStopDetail = await api(`/api/places/${testPlaceId}`);
+    assert.equal(afterStopDetail.status, 200);
+    assert.equal(afterStopDetail.data.data.isPromoted, false);
+  });
 });

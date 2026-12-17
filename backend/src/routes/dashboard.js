@@ -1,6 +1,7 @@
 import { Router } from "express";
 import db from "../config/db.js";
 import { authenticate, authorize } from "../middleware/auth.js";
+import { ensurePromotionsTable } from "../utils/ensure-promotions.js";
 
 const router = Router();
 
@@ -105,9 +106,10 @@ router.get("/user", authenticate, async (req, res, next) => {
 // GET /api/dashboard/owner — dashboard tempat milik Place Owner terverifikasi
 router.get("/owner", authenticate, authorize("place_owner", "admin"), async (req, res, next) => {
   try {
+    await ensurePromotionsTable();
     const ownerId = req.user.id;
 
-    const [placesRes, reviewsRes] = await Promise.all([
+    const [placesRes, reviewsRes, promotionsRes] = await Promise.all([
       db.query(
         `SELECT
            p.id, p.name, p.city, p.district, p.operating_hours, p.price_range,
@@ -137,8 +139,40 @@ router.get("/owner", authenticate, authorize("place_owner", "admin"), async (req
            rv.created_at DESC
          LIMIT 30`,
         [ownerId]
+      ),
+      db.query(
+        `SELECT pp.*, p.name AS place_name
+         FROM place_promotions pp
+         JOIN places p ON p.id = pp.place_id
+         WHERE pp.owner_id = $1
+         ORDER BY pp.created_at DESC`,
+        [ownerId]
       )
     ]);
+
+    const nowMs = Date.now();
+    const promotions = promotionsRes.rows.map((row) => {
+      const endsAtMs = row.ends_at ? new Date(row.ends_at).getTime() : null;
+      return {
+        id: row.id,
+        placeId: row.place_id,
+        placeName: row.place_name,
+        packageCode: row.package_code,
+        packageName: row.package_name,
+        durationDays: row.duration_days,
+        priceIdr: row.price_idr,
+        promoText: row.promo_text,
+        paymentProofUrl: row.payment_proof_url,
+        paymentNote: row.payment_note,
+        status: row.status,
+        isActive: row.status === "approved" && endsAtMs !== null && endsAtMs > nowMs,
+        reviewNote: row.review_note,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        createdAt: row.created_at,
+        reviewedAt: row.reviewed_at
+      };
+    });
 
     return res.status(200).json({
       success: true,
@@ -165,7 +199,8 @@ router.get("/owner", authenticate, authorize("place_owner", "admin"), async (req
           ownerReply: r.owner_reply,
           ownerRepliedAt: r.owner_replied_at,
           createdAt: r.created_at
-        }))
+        })),
+        promotions
       }
     });
   } catch (err) {
@@ -176,6 +211,7 @@ router.get("/owner", authenticate, authorize("place_owner", "admin"), async (req
 // GET /api/dashboard/admin — ringkasan statistik & aktivitas komunitas terbaru untuk Admin
 router.get("/admin", authenticate, authorize("admin"), async (req, res, next) => {
   try {
+    await ensurePromotionsTable();
     const [statsRes, activityRes] = await Promise.all([
       db.query(`
         SELECT
@@ -185,7 +221,10 @@ router.get("/admin", authenticate, authorize("admin"), async (req, res, next) =>
           (SELECT COUNT(*)::int FROM reviews) AS total_reviews,
           (SELECT COUNT(*)::int FROM place_submissions WHERE status = 'pending') AS pending_submissions,
           (SELECT COUNT(*)::int FROM place_claims WHERE status = 'pending') AS pending_claims,
-          (SELECT COUNT(*)::int FROM reports WHERE status = 'pending') AS pending_reports
+          (SELECT COUNT(*)::int FROM reports WHERE status = 'pending') AS pending_reports,
+          (SELECT COUNT(*)::int FROM place_promotions WHERE status = 'pending') AS pending_promotions,
+          (SELECT COUNT(*)::int FROM place_promotions WHERE status = 'approved' AND ends_at > CURRENT_TIMESTAMP) AS active_promotions,
+          (SELECT COALESCE(SUM(price_idr), 0)::int FROM place_promotions WHERE status IN ('approved', 'stopped')) AS total_promotion_revenue
       `),
       db.query(`
         SELECT * FROM (
@@ -205,6 +244,12 @@ router.get("/admin", authenticate, authorize("admin"), async (req, res, next) =>
           FROM reviews rv
           JOIN users u ON u.id = rv.user_id
           JOIN places p ON p.id = rv.place_id
+          UNION ALL
+          SELECT 'promotion' AS type, pp.id, u.name AS actor, p.name AS target,
+                 CONCAT('Promosi ', pp.package_name, ' (', pp.status, ')') AS detail, pp.created_at
+          FROM place_promotions pp
+          JOIN users u ON u.id = pp.owner_id
+          JOIN places p ON p.id = pp.place_id
         ) feed
         ORDER BY created_at DESC
         LIMIT 15
@@ -222,7 +267,10 @@ router.get("/admin", authenticate, authorize("admin"), async (req, res, next) =>
           totalReviews: s.total_reviews,
           pendingSubmissions: s.pending_submissions,
           pendingClaims: s.pending_claims,
-          pendingReports: s.pending_reports
+          pendingReports: s.pending_reports,
+          pendingPromotions: s.pending_promotions,
+          activePromotions: s.active_promotions,
+          totalPromotionRevenue: s.total_promotion_revenue
         },
         recentActivity: activityRes.rows.map((a) => ({
           type: a.type,

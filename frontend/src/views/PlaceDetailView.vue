@@ -299,6 +299,7 @@ onMounted(loadPlace);
       <header class="detail-header">
         <div>
           <div class="chips-row">
+            <span v-if="place.isPromoted" class="promoted-pill">★ Ruang Dipromosikan</span>
             <span class="category-pill">{{ place.category.name }}</span>
             <span class="price-pill">{{ PRICE_LABELS[place.priceRange] || place.priceRange }}</span>
             <span v-if="place.owner" class="verified-owner">
@@ -334,8 +335,19 @@ onMounted(loadPlace);
           <BaseButton v-if="canManagePlace" variant="primary" @click="showOwnerEdit = !showOwnerEdit">
             {{ showOwnerEdit ? "Tutup Editor" : "Kelola Informasi" }}
           </BaseButton>
+
+          <RouterLink v-if="canManagePlace" to="/owner">
+            <BaseButton variant="accent">Promosikan Tempat</BaseButton>
+          </RouterLink>
         </div>
       </header>
+
+      <section v-if="place.isPromoted" class="promo-banner">
+        <div class="promo-banner-badge">★ Penawaran Khusus Pengunjung</div>
+        <p class="promo-banner-text">
+          {{ place.promoText || "Tempat terverifikasi ini sedang menjadi sorotan utama di SuaraRuang." }}
+        </p>
+      </section>
 
       <div v-if="claimSuccess" class="alert alert-success">{{ claimSuccess }}</div>
       <div v-if="editSuccess" class="alert alert-success">{{ editSuccess }}</div>
@@ -811,11 +823,43 @@ onMounted(loadPlace);
 
 .category-pill,
 .price-pill,
-.verified-owner {
+.verified-owner,
+.promoted-pill {
   padding: 4px 11px;
   border-radius: var(--radius-pill);
   font-size: 12px;
   font-weight: 700;
+}
+
+.promoted-pill {
+  background: var(--color-accent);
+  color: #fbfaf7;
+}
+
+.promo-banner {
+  margin: -8px 0 26px;
+  padding: 16px 20px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #fdf3ee 0%, #faf6ef 100%);
+  border: 1px solid rgba(200, 90, 50, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.promo-banner-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-accent);
+}
+
+.promo-banner-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
 }
 
 .category-pill {

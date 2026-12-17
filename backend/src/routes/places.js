@@ -1,6 +1,7 @@
 import { Router } from "express";
 import db from "../config/db.js";
 import { authenticate, authorize, optionalAuthenticate } from "../middleware/auth.js";
+import { ensurePromotionsTable } from "../utils/ensure-promotions.js";
 import { isValidPhotoRef } from "../utils/validators.js";
 
 const router = Router();
@@ -16,6 +17,7 @@ const NOISE_MAX_THRESHOLDS = {
 // GET /api/places — pencarian, filter multi-kriteria, dan pengurutan tempat publik
 router.get("/", async (req, res, next) => {
   try {
+    await ensurePromotionsTable();
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
     const category = typeof req.query.category === "string" ? req.query.category.trim().toLowerCase() : "";
     const city = typeof req.query.city === "string" ? req.query.city.trim() : "";
@@ -104,7 +106,7 @@ router.get("/", async (req, res, next) => {
 
     // Order by mapping (whitelist aman)
     const countParams = [...params];
-    let orderSql = "ORDER BY p.id ASC";
+    let orderSql = "ORDER BY (promo.promo_id IS NOT NULL) DESC, promo.promo_id DESC NULLS LAST, p.id ASC";
     if (sort === "quietest") {
       orderSql = "ORDER BY AVG(nr.rating) ASC NULLS LAST, COUNT(nr.id) DESC, p.id ASC";
     } else if (sort === "popular") {
@@ -114,7 +116,7 @@ router.get("/", async (req, res, next) => {
     } else if (sort === "relevance" && q) {
       params.push(`%${q}%`);
       const qIdx = params.length;
-      orderSql = `ORDER BY CASE WHEN p.name ILIKE $${qIdx} THEN 0 ELSE 1 END, COUNT(nr.id) DESC, p.id ASC`;
+      orderSql = `ORDER BY (promo.promo_id IS NOT NULL) DESC, CASE WHEN p.name ILIKE $${qIdx} THEN 0 ELSE 1 END, COUNT(nr.id) DESC, p.id ASC`;
     }
 
     const baseQuery = `
@@ -134,6 +136,10 @@ router.get("/", async (req, res, next) => {
         c.id AS category_id,
         c.name AS category_name,
         c.slug AS category_slug,
+        promo.promo_id,
+        promo.promo_text,
+        promo.promo_ends_at,
+        promo.promo_package_name,
         COALESCE(
           (
             SELECT json_agg(json_build_object('id', f.id, 'name', f.name, 'slug', f.slug, 'icon', f.icon) ORDER BY f.name)
@@ -156,8 +162,21 @@ router.get("/", async (req, res, next) => {
       FROM places p
       JOIN place_categories c ON c.id = p.category_id
       LEFT JOIN noise_ratings nr ON nr.place_id = p.id
+      LEFT JOIN LATERAL (
+        SELECT
+          pr.id AS promo_id,
+          pr.promo_text,
+          pr.ends_at AS promo_ends_at,
+          pr.package_name AS promo_package_name
+        FROM place_promotions pr
+        WHERE pr.place_id = p.id
+          AND pr.status = 'approved'
+          AND pr.ends_at > CURRENT_TIMESTAMP
+        ORDER BY pr.ends_at DESC, pr.id DESC
+        LIMIT 1
+      ) promo ON TRUE
       ${whereSql}
-      GROUP BY p.id, c.id, c.name, c.slug
+      GROUP BY p.id, c.id, c.name, c.slug, promo.promo_id, promo.promo_text, promo.promo_ends_at, promo.promo_package_name
       ${havingSql}
     `;
 
@@ -191,6 +210,10 @@ router.get("/", async (req, res, next) => {
       favoriteCount: r.fav_count,
       avgNoiseRating: r.avg_noise_rating !== null ? Number(r.avg_noise_rating) : null,
       ratingCount: r.rating_count,
+      isPromoted: Boolean(r.promo_id),
+      promoText: r.promo_text || "",
+      promotedUntil: r.promo_ends_at || null,
+      promoPackageName: r.promo_package_name || null,
       createdAt: r.created_at
     }));
 
@@ -213,6 +236,7 @@ router.get("/", async (req, res, next) => {
 // GET /api/places/:id — detail lengkap tempat, foto, fasilitas, statistik kebisingan 1-5, & pemilik terverifikasi
 router.get("/:id", optionalAuthenticate, async (req, res, next) => {
   try {
+    await ensurePromotionsTable();
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(404).json({
@@ -245,7 +269,7 @@ router.get("/:id", optionalAuthenticate, async (req, res, next) => {
 
     const p = placeRows[0];
 
-    const [facilitiesRes, photosRes, statsRes, distRes, visitTimeRes, ratingsRes, reviewsRes, favRes] =
+    const [facilitiesRes, photosRes, statsRes, distRes, visitTimeRes, ratingsRes, reviewsRes, favRes, promoRes] =
       await Promise.all([
         db.query(
           `SELECT f.id, f.name, f.slug, f.icon
@@ -312,7 +336,17 @@ router.get("/:id", optionalAuthenticate, async (req, res, next) => {
         ),
         req.user
           ? db.query("SELECT 1 FROM favorites WHERE user_id = $1 AND place_id = $2", [req.user.id, id])
-          : Promise.resolve({ rowCount: 0 })
+          : Promise.resolve({ rowCount: 0 }),
+        db.query(
+          `SELECT id, promo_text, ends_at, package_name
+           FROM place_promotions
+           WHERE place_id = $1
+             AND status = 'approved'
+             AND ends_at > CURRENT_TIMESTAMP
+           ORDER BY ends_at DESC, id DESC
+           LIMIT 1`,
+          [id]
+        )
       ]);
 
     const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
@@ -343,6 +377,7 @@ router.get("/:id", optionalAuthenticate, async (req, res, next) => {
     });
 
     const stats = statsRes.rows[0];
+    const activePromo = promoRes.rows[0] || null;
 
     return res.status(200).json({
       success: true,
@@ -367,6 +402,10 @@ router.get("/:id", optionalAuthenticate, async (req, res, next) => {
           createdAt: ph.created_at
         })),
         owner: p.owner_user_id ? { id: p.owner_user_id, name: p.owner_name } : null,
+        isPromoted: Boolean(activePromo),
+        promoText: activePromo ? activePromo.promo_text || "" : "",
+        promotedUntil: activePromo ? activePromo.ends_at : null,
+        promoPackageName: activePromo ? activePromo.package_name : null,
         isFavorited: favRes.rowCount > 0,
         avgNoiseRating: stats.avg_rating !== null ? Number(stats.avg_rating) : null,
         ratingCount: stats.rating_count,

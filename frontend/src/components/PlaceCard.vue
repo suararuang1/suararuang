@@ -33,7 +33,7 @@ const remainingFacilities = computed(() => Math.max(0, (props.place.facilities |
 </script>
 
 <template>
-  <RouterLink :to="`/places/${place.id}`" class="place-card">
+  <RouterLink :to="`/places/${place.id}`" class="place-card" :class="{ 'is-promoted': place.isPromoted }">
     <div class="card-cover" :class="`cover-${categorySlug}`">
       <img v-if="place.primaryPhoto" :src="resolveAssetUrl(place.primaryPhoto)" :alt="place.name" />
 
@@ -90,7 +90,10 @@ const remainingFacilities = computed(() => Math.max(0, (props.place.facilities |
       </svg>
 
       <div class="cover-top">
-        <span class="category-tag">{{ place.category?.name || "Ruang" }}</span>
+        <div class="cover-tags">
+          <span class="category-tag">{{ place.category?.name || "Ruang" }}</span>
+          <span v-if="place.isPromoted" class="promoted-tag">★ Dipromosikan</span>
+        </div>
         <span class="editorial-index serif">{{ indexLabel }}</span>
       </div>
     </div>
@@ -108,6 +111,11 @@ const remainingFacilities = computed(() => Math.max(0, (props.place.facilities |
       </p>
 
       <p class="place-desc">{{ place.description }}</p>
+
+      <div v-if="place.isPromoted && place.promoText" class="promo-ribbon">
+        <span class="promo-ribbon-kicker">Promo Pemilik</span>
+        <p>{{ place.promoText }}</p>
+      </div>
 
       <div class="card-divider"></div>
 
@@ -142,6 +150,16 @@ const remainingFacilities = computed(() => Math.max(0, (props.place.facilities |
   transform: translateY(-3px);
   border-color: var(--color-border-strong);
   box-shadow: var(--shadow-md);
+}
+
+.place-card.is-promoted {
+  border-color: rgba(200, 90, 50, 0.45);
+  box-shadow: 0 10px 26px rgba(200, 90, 50, 0.08);
+}
+
+.place-card.is-promoted:hover {
+  border-color: var(--color-accent);
+  box-shadow: 0 14px 32px rgba(200, 90, 50, 0.14);
 }
 
 .card-cover {
@@ -181,9 +199,27 @@ const remainingFacilities = computed(() => Math.max(0, (props.place.facilities |
   left: 14px;
   right: 14px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 8px;
   pointer-events: none;
+}
+
+.cover-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.promoted-tag {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: #fbfaf7;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  box-shadow: 0 4px 12px rgba(22, 48, 43, 0.18);
 }
 
 .category-tag {
@@ -253,6 +289,32 @@ const remainingFacilities = computed(() => Math.max(0, (props.place.facilities |
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.promo-ribbon {
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: #fdf3ee;
+  border: 1px solid rgba(200, 90, 50, 0.28);
+}
+
+.promo-ribbon-kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-accent);
+  margin-bottom: 2px;
+}
+
+.promo-ribbon p {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.4;
 }
 
 .card-divider {

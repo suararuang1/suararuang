@@ -12,6 +12,7 @@ import reviewsRouter from "./routes/reviews.js";
 import favoritesRouter from "./routes/favorites.js";
 import reportsRouter from "./routes/reports.js";
 import dashboardRouter from "./routes/dashboard.js";
+import promotionsRouter from "./routes/promotions.js";
 import uploadsRouter, { serveUploadRouter } from "./routes/uploads.js";
 import { catatRequest } from "./middleware/catat-request.js";
 import { corsMiddleware, securityHeaders } from "./middleware/security.js";
@@ -52,6 +53,7 @@ app.use("/api/reviews", reviewsRouter);
 app.use("/api/favorites", favoritesRouter);
 app.use("/api/reports", reportsRouter);
 app.use("/api/dashboard", dashboardRouter);
+app.use("/api/promotions", promotionsRouter);
 app.use("/api/uploads", uploadsRouter);
 
 app.use(routeTidakDitemukan);

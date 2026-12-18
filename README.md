@@ -57,9 +57,7 @@ npm run migrate
 npm run seed
 ```
 
-Akun demo hasil `seed`:
-- **Admin**: `admin@suararuang.id` / `Admin123!`
-- **User**: `user@suararuang.id` / `User123!`
+*>Catatan: Kredensial akun evaluasi (Admin & User) dilampirkan secara khusus pada Laporan Akhir Bab III.*
 
 ### 2. Jalankan Backend & Frontend
 
@@ -162,3 +160,15 @@ npm run build
 | POST, GET, PATCH | `/api/reports` | Login / Admin | Pelaporan & penyelesaian moderasi |
 | GET | `/api/dashboard/user`, `/owner`, `/admin` | Login / Owner / Admin | Dashboard kontribusi, pemilik, & admin |
 | POST | `/api/uploads/photos` | Login | Unggah file foto (JPG/PNG/WebP, maks 6 file) |
+
+## Tim Pengembang & Pembagian Tugas (Kelompok F)
+
+| Nama Lengkap | Username GitHub | Pembagian Tugas |
+| :--- | :--- | :--- |
+| Fazila Nur Hasyidah | @fazilanurhasyidah02 | Homepage, navbar, pencarian, dan daftar lokasi (frontend) |
+| Hayatul Rahmi | @ayaa010 | Profil bisnis, menu, dashboard, dan fitur promosi (frontend & backend) |
+| Rahmad Safri | @rahmadsabri054-blip | Login, registrasi, laporan kebisingan, rating, dan detail lokasi |
+| Syaifullah Hidayat | @SyaifullahHidayat-spec | Database PostgreSQL, statistik dinamis, panel admin, dan integrasi API |
+
+## Transparansi Penggunaan AI
+Pengembangan proyek ini memanfaatkan alat bantu AI untuk perancangan struktur kode awal, debugging sintaks, dan penyusunan pengujian. Seluruh logika bisnis, skema database, dan alur transaksi lintas peran telah diverifikasi serta diuji secara mandiri oleh Kelompok F.

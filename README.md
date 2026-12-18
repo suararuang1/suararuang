@@ -2,6 +2,10 @@
 
 Platform berbasis komunitas untuk menemukan tempat sesuai kebutuhan aktivitas dan tingkat kebisingan lingkungan (*Find the right place, with the right atmosphere*).
 
+## Model Bisnis & Dampak Sosial
+**Skema Freemium:** Gratis bagi pengunjung untuk mencari ruang serta memberi rating kebisingan; berbayar bagi pemilik usaha (UMKM) untuk promosi prioritas dan statistik lengkap.
+**Dampak Sosial:** Membantu pelajar/pekerja remote menemukan ruang belajar produktif dan meningkatkan visibilitas kafe lokal.
+
 ## Struktur Proyek
 
 ```text

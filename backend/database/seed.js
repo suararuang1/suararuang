@@ -1,3 +1,4 @@
+// Script data awal (seeder) database PostgreSQL SuaraRuang
 import bcrypt from "bcryptjs";
 import db from "../src/config/db.js";
 
